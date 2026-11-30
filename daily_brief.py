@@ -2179,13 +2179,15 @@ def build_feishu_summary_card(now, edition, edition_id, us_idx, tech_stocks, a_i
             ],
         })
 
-    # 注脚始终包含“早报”，兼容飞书机器人已配置的“早报”安全关键词
+    # 早报/收盘报/晚报共用同一个飞书 webhook，机器人开启了“自定义关键词”安全校验，
+    # 关键词是「早报」。checks 对整张卡片的文本做匹配，所以注脚必须始终带“早报”二字，
+    # 否则收盘报/晚报会被 19024 Key Words Not Found 拒收（2026-11-27 起就是这样静默丢件的）。
     elements.append({
         "tag": "note",
         "elements": [
             {
                 "tag": "plain_text",
-                "content": f"官方一手：美联储/SEC/欧洲央行 · 财经：彭博/FT/路透/WSJ/CNBC · 国内：财联社/新浪/东财/同花顺 | {now.strftime('%H:%M')}",
+                "content": f"每日财经三报（早报/收盘报/晚报） · 官方一手：美联储/SEC/欧洲央行 · 财经：彭博/FT/路透/WSJ/CNBC · 国内：财联社/新浪/东财/同花顺 | {now.strftime('%H:%M')}",
             }
         ],
     })
@@ -2243,10 +2245,29 @@ def run_notify():
     if not CARD_CACHE_FILE.exists():
         raise RuntimeError("未找到待发送的卡片缓存文件")
     card_payload = json.loads(CARD_CACHE_FILE.read_text(encoding="utf-8"))
+
+    # 发之前自检安全关键词：机器人配的是「早报」，缺了必被 19024 拒收。
+    # 宁可在这里炸掉，也不要发出去再被静默丢弃。
+    if "早报" not in json.dumps(card_payload, ensure_ascii=False):
+        raise RuntimeError("飞书卡片缺少安全关键词「早报」，发送必然失败")
+
     resp = requests.post(FEISHU_WEBHOOK, json=card_payload, timeout=15)
     print("飞书响应:", resp.text)
-    res_json = resp.json()
-    if resp.status_code != 200 or (res_json.get("code", 0) != 0 and res_json.get("StatusCode", 0) != 0):
+    try:
+        res_json = resp.json()
+    except ValueError:
+        res_json = {}
+    # 新接口用 code，老接口用 StatusCode；有哪个就按哪个判，缺字段不再当成成功
+    # （旧逻辑 `code != 0 and StatusCode != 0` 在 StatusCode 缺失时恒为 False，把 19024 吞了）。
+    code = res_json.get("code")
+    status_code = res_json.get("StatusCode")
+    if code is not None:
+        ok = code == 0
+    elif status_code is not None:
+        ok = status_code == 0
+    else:
+        ok = False
+    if resp.status_code != 200 or not ok:
         raise RuntimeError(f"飞书推送失败: {resp.text}")
 
 
