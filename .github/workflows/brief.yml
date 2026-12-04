@@ -16,6 +16,8 @@ on:
 
 permissions:
   contents: write
+  # 发卡片前校验页面时，可能需要 POST /pages/builds 重建（见 wait_pages.py）
+  pages: write
 
 # 定时 cron（服务器三档）与手动测试很容易撞在一起：
 # 两次运行同时 git push 会让后者 non-fast-forward 失败，而且是在烧完 LLM token 之后才失败。
@@ -56,8 +58,10 @@ jobs:
           git diff --staged --quiet || git commit -m "chore: update brief ($(date -u +'%Y-%m-%d %H:%M UTC'))"
           git push
 
-      - name: 等待 GitHub Pages 刷新
-        run: sleep 30
+      - name: 校验 GitHub Pages 已刷新（打不开就不发卡片）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python wait_pages.py --max-wait 240
 
       - name: 发送飞书入口卡片
         env:

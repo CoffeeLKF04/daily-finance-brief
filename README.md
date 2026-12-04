@@ -24,9 +24,12 @@ GitHub Actions: .github/workflows/brief.yml
   2. python daily_brief.py --generate --edition <am|close|pm|auto>
         · 抓行情 → 抓信源 → LLM 评级 → 写 docs/ → 写 latest_feishu_card.json
   3. git add docs/ && commit && push        → 触发 GitHub Pages 构建
-  4. sleep 30
+  4. python wait_pages.py --max-wait 240     → 轮询卡片链接直到 200（打不开就调 Pages rebuild 再来一轮）
   5. python daily_brief.py --notify          → 读卡片缓存 → POST 飞书 webhook
 ```
+
+第 4 步是**硬闸门**：页面始终打不开就 exit 1，第 5 步不会执行 —— 宁可少发一条推送，也不发点开即 404 的死链。
+（2026-12-04 早报就栽在 Pages deploy 卡死 + 固定 `sleep 30` 上。）
 
 **关键点：GitHub 侧没有任何 `schedule`，定时完全由服务器 cron 提供。**
 所以「改推送时间」要么改服务器上的 crontab，要么给 workflow 加 `schedule`（注意 Actions 的定时是 UTC 且会延迟几分钟）。
@@ -47,6 +50,7 @@ GitHub Actions: .github/workflows/brief.yml
 | `.github/workflows/brief.yml` | 生产流水线，只支持 `workflow_dispatch`，输入 `edition` |
 | `.github/workflows/probe.yml` | 手动诊断用，实测各候选信源可用性，**不碰飞书** |
 | `probe_feeds.py` | 上者的探针脚本，改动信源前先跑它 |
+| `wait_pages.py` | 发卡片前的闸门：轮询卡片链接到 200，失败自动 rebuild，仍失败则不发卡片 |
 | `requirements.txt` | **锁死版本**，不要放开（见「已知坑」） |
 | `docs/index.html` | 当前最新一期（Pages 首页） |
 | `docs/archive/<YYYY-MM-DD>-<am\|close\|pm>.html` | 每期独立页面 |
@@ -220,7 +224,7 @@ link        原文链接，没有则空
 | A股指数阈值不同 | 创业板/科创50可到 ±20%，北证50可到 ±30%；`_pct_limit` 已按指数类型放宽，普通指数仍拦在 ±12% |
 | 推送 token 权限 | 服务器上的 fine-grained PAT 只有 `Actions: write`，**能派发、不能 push 代码**。要改代码得用别的凭据（如 `gh` OAuth 会话） |
 | Node 20 弃用 | actions 已升 `checkout@v5` / `setup-python@v6`（node24），不要再退回 v4/v5 |
-| Pages 有延迟 | 提交后固定 `sleep 30` 再发卡片，偶尔仍可能点开是旧页面 |
+| Pages 有延迟 / 部署卡死 | 不再固定 `sleep 30`：`wait_pages.py` 轮询卡片链接到 200，失败自动调 rebuild API，仍失败就让 workflow 失败、不发卡片。要手动救站：`gh api -X POST repos/<owner>/<repo>/pages/builds` |
 
 ---
 
@@ -236,6 +240,9 @@ python daily_brief.py --generate --edition am
 
 # 只发卡片（读 latest_feishu_card.json）
 FEISHU_WEBHOOK=... python daily_brief.py --notify
+
+# 校验卡片链接是否已上线（发卡片前的同一道闸门）
+python wait_pages.py --url https://coffeelkf04.github.io/daily-finance-brief/archive/2026-12-04-am.html --no-rebuild
 ```
 
 远端触发与排查：
@@ -258,3 +265,4 @@ gh run view <run-id> --log | grep '\[行情\]\|\[LLM\]\|\[RSS\]'
 |---|---|
 | 2026-11-27 | 接入官方一手源与国内四源快讯；标的扩容（指数 11 / 美股 7 / 个股 12 / 大宗 10）；行情卡折叠 |
 | 2026-11-28 | 依赖锁版本、并发串行化、LLM 重试与降级、归档孤儿清理、`.gitignore`、Actions 升 node24、A股兜底失败不再静默 |
+| 2026-12-04 | Pages deploy 卡死导致早报链接 404 → 新增 `wait_pages.py` 发卡片前硬校验（轮询 200 + 失败自动 rebuild + 仍失败不发卡片），替换固定 `sleep 30` |
