@@ -45,6 +45,9 @@ jobs:
 
       - name: 抓取数据并生成网页早/收盘/晚报
         env:
+          # 不加这行，Python 的 print 在 Actions 里是块缓冲的：所有日志会在进程退出时
+          # 一起刷出来，时间戳全部相同，根本看不出「哪一步慢、重试间隔多久」。
+          PYTHONUNBUFFERED: '1'
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}

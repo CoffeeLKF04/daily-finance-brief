@@ -4,6 +4,7 @@ import math
 import json
 import html
 import time
+import random
 import argparse
 import calendar
 import datetime
@@ -20,6 +21,9 @@ FEISHU_WEBHOOK = os.environ.get("FEISHU_WEBHOOK", "")
 LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.deepseek.com")
 LLM_MODEL = os.environ.get("LLM_MODEL", "deepseek-chat")
+# 默认走流式：网关一开始生成就能收到响应头，不会因为「上游迟迟不出结果」被 Cloudflare
+# 以 524 掐断（2026-12-07 晚报就是这么整期降级的）。置 0 可退回一次性请求。
+LLM_STREAM = os.environ.get("LLM_STREAM", "1").strip().lower() not in ("0", "false", "no", "off")
 
 BJ_TZ = datetime.timezone(datetime.timedelta(hours=8))
 HEADERS = {
@@ -930,26 +934,104 @@ def _extract_json(text):
     return None
 
 
+def _chat_once(client, prompt):
+    """发起一次对话请求并返回纯文本，默认为流式。
+
+    流式的意义不只是「打字机效果」：非流式请求要等整段生成完才发响应头，而 DeepSeek
+    前面那层 Cloudflare 只肯等 100 秒（超时即 524）。流式在几百毫秒内就把响应头送出去，
+    之后只要还在吐字连接就一直活着，把「慢」和「死」区分开了。
+    """
+    kwargs = dict(
+        model=LLM_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        response_format={"type": "json_object"},
+        temperature=0.2,
+    )
+    if not LLM_STREAM:
+        resp = client.chat.completions.create(**kwargs)
+        return resp.choices[0].message.content or ""
+
+    parts = []
+    for chunk in client.chat.completions.create(stream=True, **kwargs):
+        choices = getattr(chunk, "choices", None) or []
+        if not choices:
+            continue  # 尾部的 usage-only 分片没有 choices
+        delta = getattr(choices[0], "delta", None)
+        piece = getattr(delta, "content", None) if delta is not None else None
+        if piece:
+            parts.append(piece)
+    return "".join(parts)
+
+
+# 这些错误重试没有意义：换口气再打一遍仍然是同样的 401 / 欠费。
+_FATAL_LLM_HINTS = (
+    "invalid_api_key",
+    "incorrect api key",
+    "insufficient balance",
+    "insufficient_quota",
+    "account_deactivated",
+)
+
+
+def _llm_error_is_fatal(err):
+    if getattr(err, "status_code", None) in (401, 403):
+        return True
+    text = str(err).lower()
+    return any(hint in text for hint in _FATAL_LLM_HINTS)
+
+
+def _llm_error_is_stream_unsupported(err):
+    """少数中转站不认 stream=True，退回一次性请求即可，不必整期降级。"""
+    if getattr(err, "status_code", None) != 400:
+        return False
+    return "stream" in str(err).lower()
+
+
 def _call_llm_json(client, prompt, attempts=3):
-    """调用大模型并解析 JSON：网络抖动/输出不合格自动重试，全失败返回 None 由上层降级。"""
+    """调用大模型并解析 JSON：网络抖动/输出不合格自动重试，全失败返回 None 由上层降级。
+
+    2026-12-07 晚报的经验：原来退避只有 2s/4s，三次重试几乎同时打在同一个拥塞窗口上，
+    等于只试了一次；这里改成 5s/15s 带抖动，并且每次都打印耗时——不然排查时只能看到
+    三行一模一样的时间戳（print 缓冲，见 workflow 里的 PYTHONUNBUFFERED）。
+    """
+    global LLM_STREAM
     last_err = ""
     for i in range(attempts):
+        started = time.monotonic()
+        retry_now = False
         try:
-            resp = client.chat.completions.create(
-                model=LLM_MODEL,
-                messages=[{"role": "user", "content": prompt}],
-                response_format={"type": "json_object"},
-                temperature=0.2,
-            )
-            data = _extract_json(resp.choices[0].message.content)
+            text = _chat_once(client, prompt)
+            data = _extract_json(text)
             if data:
+                print(
+                    f"[LLM] 第 {i + 1}/{attempts} 次调用成功，耗时 {time.monotonic() - started:.1f}s，输出 {len(text)} 字",
+                    flush=True,
+                )
                 return data
-            last_err = "返回内容不是合法 JSON 对象"
+            last_err = f"返回内容不是合法 JSON 对象（{len(text)} 字）"
         except Exception as e:
-            last_err = f"{type(e).__name__}: {str(e)[:120]}"
-        print(f"[LLM] 第 {i + 1}/{attempts} 次调用失败：{last_err}")
+            last_err = f"{type(e).__name__}: {str(e)[:160]}"
+            if LLM_STREAM and _llm_error_is_stream_unsupported(e):
+                LLM_STREAM = False
+                retry_now = True  # 不是真失败，换成一次性请求立刻再试，别白等退避
+                last_err += "；该端点不支持流式，立即改用一次性请求重试"
+            elif _llm_error_is_fatal(e):
+                print(
+                    f"[LLM] 第 {i + 1}/{attempts} 次调用失败且不可重试，直接降级"
+                    f"（耗时 {time.monotonic() - started:.1f}s）：{last_err}",
+                    flush=True,
+                )
+                return None
+        print(
+            f"[LLM] 第 {i + 1}/{attempts} 次调用失败（耗时 {time.monotonic() - started:.1f}s）：{last_err}",
+            flush=True,
+        )
         if i + 1 < attempts:
-            time.sleep(2 * (i + 1))
+            if retry_now:
+                continue
+            delay = 5 * (3**i) * (0.8 + random.random() * 0.4)  # 5s、15s，各带 ±20% 抖动
+            print(f"[LLM] {delay:.0f}s 后重试", flush=True)
+            time.sleep(delay)
     return None
 
 
@@ -972,7 +1054,9 @@ def _fallback_llm_data(edition):
 
 def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_raw=""):
     """按早报/收盘报/晚报差异化定位，调用大模型去重、精译与重磅评级"""
-    client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, timeout=180.0, max_retries=0)
+    # 流式下 timeout 是「多久收不到下一个分片就放弃」，所以要短于 Cloudflare 的 100s：
+    # 连接真卡死时 75s 就能换下一次重试，而不是干等三分钟。非流式本来就活不过 100s。
+    client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, timeout=75.0, max_retries=0)
     now_str = datetime.datetime.now(BJ_TZ).strftime("%Y-%m-%d %H:%M")
 
     if edition == "close":

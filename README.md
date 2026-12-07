@@ -111,7 +111,8 @@ GitHub Actions: .github/workflows/brief.yml
 |---|---|
 | `analyze_with_llm(...)` | 组装 prompt（版本定位 + 信源权重 + 1–5 分评分标准），发起调用 |
 | `_extract_json(text)` | 宽容解析：容忍 ` ``` ` 围栏、前后寒暄、尾部杂质 |
-| `_call_llm_json(client, prompt, attempts=3)` | 失败重试 3 次，递增退避 |
+| `_chat_once(client, prompt)` | 发一次请求取纯文本，默认流式（`LLM_STREAM=0` 可退回一次性） |
+| `_call_llm_json(client, prompt, attempts=3)` | 失败重试 3 次，5s/15s 带抖动退避；401/403/欠费不重试，端点不认流式则自动改一次性 |
 | `_fallback_llm_data(edition)` | 全失败时的降级数据：行情与页面结构照常，新闻区标注不可用 |
 | `normalize_and_sort_llm_data(data, edition)` | 代码层清洗 score/sentiment/link、按分数降序，并按 am/close/pm 配额截断，最终不信任模型顺序 |
 
@@ -180,6 +181,7 @@ link        原文链接，没有则空
 | `LLM_API_KEY` | ✓ | 大模型 Key |
 | `LLM_BASE_URL` | ✓ | 默认 `https://api.deepseek.com` |
 | `LLM_MODEL` | ✓ | 默认 `deepseek-chat` |
+| `LLM_STREAM` | 可选 | 默认 `1`（流式）。置 `0` 退回一次性请求，仅当网关明确不支持流式时才需要 |
 | `FEISHU_WEBHOOK` | ✓ | 飞书机器人 webhook |
 | `SITE_URL` | 可选 | 自定义域名，不设则由 `GITHUB_REPOSITORY` 推导 |
 
@@ -225,6 +227,8 @@ link        原文链接，没有则空
 | 推送 token 权限 | 服务器上的 fine-grained PAT 只有 `Actions: write`，**能派发、不能 push 代码**。要改代码得用别的凭据（如 `gh` OAuth 会话） |
 | Node 20 弃用 | actions 已升 `checkout@v5` / `setup-python@v6`（node24），不要再退回 v4/v5 |
 | Pages 有延迟 / 部署卡死 | 不再固定 `sleep 30`：`wait_pages.py` 轮询卡片链接到 200，失败自动调 rebuild API，仍失败就让 workflow 失败、不发卡片。要手动救站：`gh api -X POST repos/<owner>/<repo>/pages/builds` |
+| **524 = Cloudflare 等不到上游** | DeepSeek 前面挂着 Cloudflare，非流式请求必须等整段生成写完才发响应头，上游超过 100s 就回 `524`（2026-12-07 晚报三次重试全灭，整期降级成「仅行情」）。现在默认流式：响应头随第一个字回来，慢但还在吐字的连接不会被掐断；`timeout=75` 含义变成「多久收不到下一个分片就放弃」，**必须短于 100s**。真遇到 524 优先怀疑上游高峰拥塞，而不是 Key 或 prompt |
+| 日志时间戳全一样 | Actions 里 Python 的 `print` 是块缓冲，进程退出才一起刷出来，三行「第 x/3 次调用失败」会显示成同一毫秒——看不出重试间隔。workflow 已设 `PYTHONUNBUFFERED=1`，手动跑也加 `python -u` |
 
 ---
 
@@ -266,3 +270,4 @@ gh run view <run-id> --log | grep '\[行情\]\|\[LLM\]\|\[RSS\]'
 | 2026-11-27 | 接入官方一手源与国内四源快讯；标的扩容（指数 11 / 美股 7 / 个股 12 / 大宗 10）；行情卡折叠 |
 | 2026-11-28 | 依赖锁版本、并发串行化、LLM 重试与降级、归档孤儿清理、`.gitignore`、Actions 升 node24、A股兜底失败不再静默 |
 | 2026-12-04 | Pages deploy 卡死导致早报链接 404 → 新增 `wait_pages.py` 发卡片前硬校验（轮询 200 + 失败自动 rebuild + 仍失败不发卡片），替换固定 `sleep 30` |
+| 2026-12-07 | 晚报 LLM 连续 `524` 整期降级成「仅行情」→ LLM 调用改流式（响应头先回，绕开 Cloudflare 100s 上限）、退避改 5s/15s 带抖动、401/欠费不再无意义重试、日志加 `PYTHONUNBUFFERED` |
