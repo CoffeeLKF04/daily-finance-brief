@@ -998,7 +998,9 @@ _FATAL_LLM_HINTS = (
 
 
 def _llm_error_is_fatal(err):
-    if getattr(err, "status_code", None) in (401, 403):
+    # 404 也是死路：中转站报「该模型在分组下无可用渠道」时，重试三次只是把同一个 404 打印三遍，
+    # 20 秒后照样要换线路——不如立刻切，留给备用线路的时间更充足。
+    if getattr(err, "status_code", None) in (401, 403, 404):
         return True
     text = str(err).lower()
     return any(hint in text for hint in _FATAL_LLM_HINTS)
