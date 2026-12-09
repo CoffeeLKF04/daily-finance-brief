@@ -22,7 +22,7 @@
 GitHub Actions: .github/workflows/brief.yml
   1. checkout → setup-python 3.11 → pip install -r requirements.txt
   2. python daily_brief.py --generate --edition <am|close|pm|auto>
-        · 抓行情 → 抓信源 → LLM 评级 → 写 docs/ → 写 latest_feishu_card.json
+        · 抓行情 → 抓信源 → LLM 评级（主线路失败自动切备用线路）→ 写 docs/ → 写 latest_feishu_card.json
   3. git add docs/ && commit && push        → 触发 GitHub Pages 构建
   4. python wait_pages.py --max-wait 240     → 轮询卡片链接直到 200（打不开就调 Pages rebuild 再来一轮）
   5. python daily_brief.py --notify          → 读卡片缓存 → POST 飞书 webhook
@@ -112,7 +112,9 @@ GitHub Actions: .github/workflows/brief.yml
 | `analyze_with_llm(...)` | 组装 prompt（版本定位 + 信源权重 + 1–5 分评分标准），发起调用 |
 | `_extract_json(text)` | 宽容解析：容忍 ` ``` ` 围栏、前后寒暄、尾部杂质 |
 | `_chat_once(client, prompt)` | 发一次请求取纯文本，默认流式（`LLM_STREAM=0` 可退回一次性） |
-| `_call_llm_json(client, prompt, attempts=3)` | 失败重试 3 次，5s/15s 带抖动退避；401/403/欠费不重试，端点不认流式则自动改一次性 |
+| `_chat_once(client, prompt, model)` | 发一次请求取纯文本，默认流式（`LLM_STREAM=0` 可退回一次性），只拼 `content` 丢掉 `reasoning_content` |
+| `_llm_sources()` | 组装线路表：主线路 + 备用线路（三项配置齐全才登记） |
+| `_call_llm_json(client, prompt, model, attempts=3, label=...)` | 单线路内重试 3 次，5s/15s 带抖动退避；401/403/欠费不重试，端点不认流式则自动改一次性 |
 | `_fallback_llm_data(edition)` | 全失败时的降级数据：行情与页面结构照常，新闻区标注不可用 |
 | `normalize_and_sort_llm_data(data, edition)` | 代码层清洗 score/sentiment/link、按分数降序，并按 am/close/pm 配额截断，最终不信任模型顺序 |
 
@@ -181,6 +183,9 @@ link        原文链接，没有则空
 | `LLM_API_KEY` | ✓ | 大模型 Key |
 | `LLM_BASE_URL` | ✓ | 默认 `https://api.deepseek.com` |
 | `LLM_MODEL` | ✓ | 默认 `deepseek-chat` |
+| `LLM_FALLBACK_API_KEY` | 可选 | 备用线路的 Key；与下面两项**齐全才启用** |
+| `LLM_FALLBACK_BASE_URL` | 可选 | 备用线路端点（当前为 dsrelay：`https://api.88api.net/v1`） |
+| `LLM_FALLBACK_MODEL` | 可选 | 备用线路模型（当前为 `deepseek-v4.1-flash`） |
 | `LLM_STREAM` | 可选 | 默认 `1`（流式）。置 `0` 退回一次性请求，仅当网关明确不支持流式时才需要 |
 | `FEISHU_WEBHOOK` | ✓ | 飞书机器人 webhook |
 | `SITE_URL` | 可选 | 自定义域名，不设则由 `GITHUB_REPOSITORY` 推导 |
@@ -271,3 +276,4 @@ gh run view <run-id> --log | grep '\[行情\]\|\[LLM\]\|\[RSS\]'
 | 2026-11-28 | 依赖锁版本、并发串行化、LLM 重试与降级、归档孤儿清理、`.gitignore`、Actions 升 node24、A股兜底失败不再静默 |
 | 2026-12-04 | Pages deploy 卡死导致早报链接 404 → 新增 `wait_pages.py` 发卡片前硬校验（轮询 200 + 失败自动 rebuild + 仍失败不发卡片），替换固定 `sleep 30` |
 | 2026-12-07 | 晚报 LLM 连续 `524` 整期降级成「仅行情」→ LLM 调用改流式（响应头先回，绕开 Cloudflare 100s 上限）、退避改 5s/15s 带抖动、401/欠费不再无意义重试、日志加 `PYTHONUNBUFFERED` |
+| 2026-12-09 | 只有一个 API 源不稳 → 加备用线路（dsrelay `deepseek-v4.1-flash`）：主线路整轮重试仍失败时自动切换，两条都挂才降级；日志新增 `[LLM] 线路就绪：…` |

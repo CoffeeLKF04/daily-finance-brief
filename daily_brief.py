@@ -25,6 +25,12 @@ LLM_MODEL = os.environ.get("LLM_MODEL", "deepseek-chat")
 # 以 524 掐断（2026-12-07 晚报就是这么整期降级的）。置 0 可退回一次性请求。
 LLM_STREAM = os.environ.get("LLM_STREAM", "1").strip().lower() not in ("0", "false", "no", "off")
 
+# 备用线路：主线路整个重试完仍拿不到结果时自动切过来，三者齐全才启用。
+# 主线路 12-07 晚报被 524 打穿那次，就是靠这条线避免降级的价值所在。
+LLM_FALLBACK_API_KEY = os.environ.get("LLM_FALLBACK_API_KEY", "")
+LLM_FALLBACK_BASE_URL = os.environ.get("LLM_FALLBACK_BASE_URL", "")
+LLM_FALLBACK_MODEL = os.environ.get("LLM_FALLBACK_MODEL", "")
+
 BJ_TZ = datetime.timezone(datetime.timedelta(hours=8))
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
@@ -934,15 +940,33 @@ def _extract_json(text):
     return None
 
 
-def _chat_once(client, prompt):
+def _llm_sources():
+    """按优先级返回可用线路：(显示名, api_key, base_url, model)。
+
+    主线路永远排第一；备用线路三项配置齐全才登记。日志只打「主线路/备用线路」，
+    不打域名——这个仓库的 Actions 日志是公开的。
+    """
+    sources = []
+    if LLM_API_KEY:
+        sources.append(("主线路", LLM_API_KEY, LLM_BASE_URL, LLM_MODEL))
+    if LLM_FALLBACK_API_KEY and LLM_FALLBACK_BASE_URL:
+        sources.append(
+            ("备用线路", LLM_FALLBACK_API_KEY, LLM_FALLBACK_BASE_URL, LLM_FALLBACK_MODEL or LLM_MODEL)
+        )
+    return sources
+
+
+def _chat_once(client, prompt, model):
     """发起一次对话请求并返回纯文本，默认为流式。
 
     流式的意义不只是「打字机效果」：非流式请求要等整段生成完才发响应头，而 DeepSeek
     前面那层 Cloudflare 只肯等 100 秒（超时即 524）。流式在几百毫秒内就把响应头送出去，
     之后只要还在吐字连接就一直活着，把「慢」和「死」区分开了。
+
+    注意推理模型会先吐一大段 `reasoning_content`，这里只拼 `content`，思维链不进 JSON。
     """
     kwargs = dict(
-        model=LLM_MODEL,
+        model=model,
         messages=[{"role": "user", "content": prompt}],
         response_format={"type": "json_object"},
         temperature=0.2,
@@ -987,8 +1011,8 @@ def _llm_error_is_stream_unsupported(err):
     return "stream" in str(err).lower()
 
 
-def _call_llm_json(client, prompt, attempts=3):
-    """调用大模型并解析 JSON：网络抖动/输出不合格自动重试，全失败返回 None 由上层降级。
+def _call_llm_json(client, prompt, model, attempts=3, label="主线路"):
+    """调用大模型并解析 JSON：网络抖动/输出不合格自动重试，全失败返回 None 由上层换线路或降级。
 
     2026-12-07 晚报的经验：原来退避只有 2s/4s，三次重试几乎同时打在同一个拥塞窗口上，
     等于只试了一次；这里改成 5s/15s 带抖动，并且每次都打印耗时——不然排查时只能看到
@@ -1000,11 +1024,11 @@ def _call_llm_json(client, prompt, attempts=3):
         started = time.monotonic()
         retry_now = False
         try:
-            text = _chat_once(client, prompt)
+            text = _chat_once(client, prompt, model)
             data = _extract_json(text)
             if data:
                 print(
-                    f"[LLM] 第 {i + 1}/{attempts} 次调用成功，耗时 {time.monotonic() - started:.1f}s，输出 {len(text)} 字",
+                    f"[LLM] {label} 第 {i + 1}/{attempts} 次调用成功，耗时 {time.monotonic() - started:.1f}s，输出 {len(text)} 字",
                     flush=True,
                 )
                 return data
@@ -1017,20 +1041,20 @@ def _call_llm_json(client, prompt, attempts=3):
                 last_err += "；该端点不支持流式，立即改用一次性请求重试"
             elif _llm_error_is_fatal(e):
                 print(
-                    f"[LLM] 第 {i + 1}/{attempts} 次调用失败且不可重试，直接降级"
+                    f"[LLM] {label} 第 {i + 1}/{attempts} 次调用失败且不可重试，直接换线路"
                     f"（耗时 {time.monotonic() - started:.1f}s）：{last_err}",
                     flush=True,
                 )
                 return None
         print(
-            f"[LLM] 第 {i + 1}/{attempts} 次调用失败（耗时 {time.monotonic() - started:.1f}s）：{last_err}",
+            f"[LLM] {label} 第 {i + 1}/{attempts} 次调用失败（耗时 {time.monotonic() - started:.1f}s）：{last_err}",
             flush=True,
         )
         if i + 1 < attempts:
             if retry_now:
                 continue
             delay = 5 * (3**i) * (0.8 + random.random() * 0.4)  # 5s、15s，各带 ±20% 抖动
-            print(f"[LLM] {delay:.0f}s 后重试", flush=True)
+            print(f"[LLM] {label} {delay:.0f}s 后重试", flush=True)
             time.sleep(delay)
     return None
 
@@ -1053,10 +1077,11 @@ def _fallback_llm_data(edition):
 
 
 def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_raw=""):
-    """按早报/收盘报/晚报差异化定位，调用大模型去重、精译与重磅评级"""
-    # 流式下 timeout 是「多久收不到下一个分片就放弃」，所以要短于 Cloudflare 的 100s：
-    # 连接真卡死时 75s 就能换下一次重试，而不是干等三分钟。非流式本来就活不过 100s。
-    client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, timeout=75.0, max_retries=0)
+    """按早报/收盘报/晚报差异化定位，调用大模型去重、精译与重磅评级。
+
+    主线路（`LLM_*`）整轮重试仍失败时自动切备用线路（`LLM_FALLBACK_*`），
+    两条都挂才降级为「仅行情」。
+    """
     now_str = datetime.datetime.now(BJ_TZ).strftime("%Y-%m-%d %H:%M")
 
     if edition == "close":
@@ -1158,9 +1183,20 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
 【国际时政与前沿科技信源】：
 {general_raw if general_raw else "（暂无数据）"}
 """
-    data = _call_llm_json(client, prompt)
+    data = None
+    sources = _llm_sources()
+    print(f"[LLM] 线路就绪：{' + '.join(s[0] for s in sources)}", flush=True)
+    for idx, (label, api_key, base_url, model) in enumerate(sources, 1):
+        # 流式下 timeout 是「多久收不到下一个分片就放弃」，所以要短于 Cloudflare 的 100s：
+        # 连接真卡死时 75s 就能换下一次重试，而不是干等三分钟。非流式本来就活不过 100s。
+        client = OpenAI(api_key=api_key, base_url=base_url, timeout=75.0, max_retries=0)
+        data = _call_llm_json(client, prompt, model, label=f"{label}")
+        if data:
+            break
+        if idx < len(sources):
+            print(f"[LLM] {label}整轮重试后仍失败，切换到{sources[idx][0]}", flush=True)
     if not data:
-        print("[LLM] 多次重试仍失败，降级为「仅行情」模式继续发布")
+        print("[LLM] 所有线路均失败，降级为「仅行情」模式继续发布", flush=True)
         return _fallback_llm_data(edition)
     return normalize_and_sort_llm_data(data, edition=edition)
 
