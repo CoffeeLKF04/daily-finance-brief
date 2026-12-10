@@ -1,0 +1,602 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-edition="am">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#080b13" />
+<title>全球财经与热点早报 · 2026-12-10</title>
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem("brief-theme");
+      if (t === "light" || t === "dark") {
+        document.documentElement.setAttribute("data-theme", t);
+      }
+    } catch (e) {}
+  })();
+</script>
+<style>
+  :root {
+    --bg: #080b13;
+    --bg-card: #101623;
+    --card-hi: rgba(255, 255, 255, 0.045);
+    --bg-subtle: rgba(255, 255, 255, 0.045);
+    --border: rgba(148, 163, 184, 0.12);
+    --border-strong: rgba(148, 163, 184, 0.2);
+    --text: #eef2f8;
+    --text2: #a3b0c2;
+    --text3: #6b7a8f;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.12);
+    --edition-bg: rgba(56, 189, 248, 0.15);
+    --edition-color: #7dd3fc;
+    --up-red: #f43f5e;
+    --up-green: #10b981;
+    --amber: #f59e0b;
+    --mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  }
+  [data-edition="close"] {
+    --accent: #f59e0b;
+    --accent-soft: rgba(245, 158, 11, 0.13);
+    --edition-bg: rgba(245, 158, 11, 0.16);
+    --edition-color: #fcd34d;
+  }
+  [data-edition="pm"] {
+    --accent: #818cf8;
+    --accent-soft: rgba(129, 140, 248, 0.13);
+    --edition-bg: rgba(139, 92, 246, 0.16);
+    --edition-color: #c4b5fd;
+  }
+  [data-theme="light"] {
+    --bg: #f4f6fa;
+    --bg-card: #ffffff;
+    --card-hi: rgba(255, 255, 255, 0.9);
+    --bg-subtle: #f3f6fa;
+    --border: rgba(15, 23, 42, 0.085);
+    --border-strong: rgba(15, 23, 42, 0.16);
+    --text: #0d1626;
+    --text2: #47546a;
+    --text3: #77869b;
+    --accent: #0284c7;
+    --accent-soft: rgba(2, 132, 199, 0.09);
+    --edition-bg: rgba(2, 132, 199, 0.11);
+    --edition-color: #0369a1;
+    --up-red: #dc2626;
+    --up-green: #059669;
+    --amber: #c2740a;
+  }
+  [data-theme="light"][data-edition="close"] {
+    --accent: #b45309;
+    --accent-soft: rgba(180, 83, 9, 0.1);
+    --edition-bg: rgba(180, 83, 9, 0.12);
+    --edition-color: #92400e;
+  }
+  [data-theme="light"][data-edition="pm"] {
+    --accent: #4f46e5;
+    --accent-soft: rgba(79, 70, 229, 0.09);
+    --edition-bg: rgba(79, 70, 229, 0.12);
+    --edition-color: #4338ca;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+      "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 14px; }
+  .pg {
+    position: fixed; top: 0; left: 0;
+    height: 2px; width: 0;
+    background: linear-gradient(90deg, var(--accent), #a78bfa);
+    z-index: 99; transition: width 0.12s linear;
+  }
+
+  /* ---------- 顶栏 ---------- */
+  .hdr {
+    position: sticky; top: 0; z-index: 60;
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    border-bottom: 1px solid var(--border);
+  }
+  .hdrin { height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .hl { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent); flex: 0 0 auto;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .hdate { font-family: var(--mono); font-size: 11.5px; color: var(--text2); white-space: nowrap; letter-spacing: -0.01em; }
+  .epill {
+    font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+    background: var(--edition-bg); color: var(--edition-color);
+    white-space: nowrap; letter-spacing: 0.02em;
+  }
+  .hr { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  select.arch {
+    max-width: 112px; height: 30px;
+    background: var(--bg-card); color: var(--text2);
+    border: 1px solid var(--border); border-radius: 8px;
+    font-size: 11px; padding: 0 4px; font-family: inherit;
+    cursor: pointer;
+  }
+  button.icon {
+    width: 30px; height: 30px; border-radius: 8px; cursor: pointer;
+    background: var(--bg-card); color: var(--text2);
+    border: 1px solid var(--border); font-size: 13px; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: border-color 0.15s ease, transform 0.12s ease;
+  }
+  button.icon:hover { border-color: var(--border-strong); }
+  button.icon:active { border-color: var(--accent); transform: scale(0.95); }
+
+  /* ---------- 头版 ---------- */
+  .hero { padding: 16px 0 12px; }
+  .kicker {
+    display: flex; align-items: center; gap: 7px;
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+    letter-spacing: 0.16em; color: var(--text3); text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .kicker::after {
+    content: ""; flex: 1; height: 1px;
+    background: linear-gradient(90deg, var(--border-strong), transparent);
+  }
+  .hero h1 {
+    font-size: 20px; font-weight: 800; line-height: 1.42;
+    letter-spacing: -0.015em; margin-bottom: 9px;
+    text-wrap: pretty;
+  }
+  .hmeta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 10.5px; color: var(--text3);
+  }
+  .mood {
+    font-family: inherit; font-size: 10.5px; font-weight: 800;
+    padding: 2.5px 9px; border-radius: 999px; letter-spacing: 0.01em;
+  }
+  .mood-bullish { background: color-mix(in srgb, var(--up-red) 14%, transparent); color: var(--up-red); }
+  .mood-bearish { background: color-mix(in srgb, var(--up-green) 14%, transparent); color: var(--up-green); }
+  .mood-neutral { background: var(--accent-soft); color: var(--accent); }
+
+  /* ---------- 行情 2×2（可折叠） ---------- */
+  .mkt { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 12px; align-items: start; }
+  .gcard {
+    position: relative; overflow: hidden;
+    background: linear-gradient(180deg, var(--card-hi), transparent 46%), var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+  }
+  .gcard::after {
+    content: ""; position: absolute; inset: 0; border-radius: 13px;
+    pointer-events: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  [data-theme="light"] .gcard { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 16px -12px rgba(15, 23, 42, 0.2); }
+  [data-theme="light"] .gcard::after { box-shadow: none; }
+  .gcard > summary.gcap {
+    display: flex; align-items: center; justify-content: space-between; gap: 5px;
+    padding: 8px 10px 6px; cursor: pointer; list-style: none;
+    font-size: 10.5px; font-weight: 800; color: var(--text2);
+    letter-spacing: 0.02em; user-select: none;
+  }
+  .gcard > summary.gcap::-webkit-details-marker { display: none; }
+  .gtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gmeta { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .gtally { display: flex; gap: 3.5px; font-family: var(--mono); font-size: 9px; font-weight: 700; }
+  .gtally .tu { font-weight: 700; }
+  .gtally .td { font-weight: 700; }
+  .gcard.us .tu { color: var(--up-green); }
+  .gcard.us .td { color: var(--up-red); }
+  .gcard.cn .tu { color: var(--up-red); }
+  .gcard.cn .td { color: var(--up-green); }
+  .gtime { font-family: var(--mono); font-weight: 500; font-size: 9px; color: var(--text3); flex: 0 0 auto; }
+  .gcaret {
+    width: 0; height: 0; flex: 0 0 auto;
+    border-left: 3.5px solid transparent; border-right: 3.5px solid transparent;
+    border-top: 4px solid var(--text3);
+    transition: transform 0.22s ease;
+  }
+  .gcard[open] .gcaret { transform: rotate(180deg); }
+  .grows { padding: 0 10px 7px; }
+  .gcard:not([open]) .grows { display: none; }
+
+  .mrow {
+    position: relative;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 4.5px 0; border-bottom: 1px solid var(--border);
+  }
+  .mrow:last-child { border-bottom: none; padding-bottom: 1px; }
+  .mright {
+    display: flex; align-items: center; gap: 5px; flex: 0 0 auto;
+  }
+  .mrow .sparkline {
+    width: 34px; height: 13px; opacity: 0.72; pointer-events: none; flex: 0 0 auto;
+  }
+  .mname {
+    display: flex; flex-direction: column; min-width: 0; flex: 1;
+    font-size: 11.5px; font-weight: 600; line-height: 1.24; letter-spacing: -0.01em;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .mname em {
+    font-style: normal; font-family: var(--mono); font-size: 10px;
+    color: var(--text3); font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+  }
+  .mpct {
+    position: relative; z-index: 1; flex: 0 0 auto;
+    min-width: 52px; text-align: right;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 800;
+    font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+    padding: 1.5px 5px; border-radius: 5px;
+    background: var(--bg-subtle);
+  }
+  .pos-green, .neg-green { color: var(--up-green); }
+  .pos-red, .neg-red { color: var(--up-red); }
+  .pos-green, .neg-green { background: color-mix(in srgb, var(--up-green) 13%, transparent); }
+  .pos-red, .neg-red { background: color-mix(in srgb, var(--up-red) 13%, transparent); }
+  .flat { color: var(--text2); }
+
+  .gmore { margin-top: 1px; }
+  .gmore > summary {
+    list-style: none; cursor: pointer; user-select: none;
+    display: flex; align-items: center; gap: 4px;
+    padding: 5px 0 1px; font-size: 9.5px; font-weight: 600; color: var(--text3);
+  }
+  .gmore > summary::-webkit-details-marker { display: none; }
+  .gmore > summary::after {
+    content: "▾"; font-size: 8px; transition: transform 0.2s ease;
+  }
+  .gmore[open] > summary::after { transform: rotate(180deg); }
+  .gmore[open] > summary { color: var(--accent); }
+  .gmore-body .mrow:first-child { border-top: 1px solid var(--border); margin-top: 3px; }
+  .gend { padding-top: 5px; text-align: right; }
+  .gend .gtime { font-size: 8.5px; letter-spacing: 0.02em; }
+
+  /* ---------- 必读 chips ---------- */
+  .chips-wrap { position: relative; margin-bottom: 12px; }
+  .chips-wrap::after {
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 22px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--bg));
+  }
+  .chips {
+    display: flex; gap: 6px; overflow-x: auto;
+    padding: 1px 22px 1px 2px; scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto; max-width: 76vw; scroll-snap-align: start;
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 10px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--bg-card);
+    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+    color: var(--text); text-decoration: none; font-size: 12px; line-height: 1.4;
+    transition: border-color 0.15s ease, transform 0.12s ease;
+  }
+  .chip:hover { border-color: var(--accent); }
+  .chip:active { border-color: var(--accent); transform: scale(0.985); }
+  .chip b {
+    flex: 0 0 auto; font-family: var(--mono); font-size: 9.5px; font-weight: 800;
+    color: var(--amber); letter-spacing: -0.02em;
+  }
+  .chip span {
+    display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical;
+    overflow: hidden; font-weight: 500;
+  }
+  .chip i { font-style: normal; color: var(--text3); font-size: 12px; }
+
+  /* ---------- 综述 ---------- */
+  details.ov {
+    position: relative;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px 11px; margin-bottom: 13px;
+    overflow: hidden;
+  }
+  details.ov::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2.5px;
+    background: linear-gradient(180deg, var(--accent), transparent);
+  }
+  details.ov > summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    cursor: pointer; list-style: none;
+    font-size: 10.5px; font-weight: 800; color: var(--accent); letter-spacing: 0.03em;
+  }
+  details.ov > summary::-webkit-details-marker { display: none; }
+  .ovh { font-weight: 500; color: var(--text3); font-size: 9.5px; letter-spacing: 0; }
+  .ovh::after { content: "展开"; }
+  .ov[open] .ovh::after { content: "收起"; }
+  .ovtext { font-size: 12.5px; line-height: 1.78; color: var(--text); margin-top: 8px; letter-spacing: 0.005em; }
+  .ov:not([open]) .ovtext { display: none; }
+
+  /* ---------- Tab ---------- */
+  .tabs {
+    position: sticky; top: 48px; z-index: 50;
+    display: flex; gap: 2px; padding: 5px 0 0;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    position: relative; flex: 1;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 8px 2px 9px; border-radius: 0; cursor: pointer;
+    background: transparent; border: none;
+    color: var(--text3); font-size: 12.5px; font-weight: 700;
+    font-family: inherit; letter-spacing: 0.01em;
+    transition: color 0.18s ease;
+  }
+  .tab:hover { color: var(--text2); }
+  .tab em {
+    font-style: normal; font-family: var(--mono); font-size: 9.5px;
+    opacity: 0.8; font-weight: 600;
+  }
+  .tab.on { color: var(--accent); }
+  .tab::after {
+    content: ""; position: absolute; left: 22%; right: 22%; bottom: 0; height: 2px;
+    border-radius: 2px 2px 0 0; background: var(--accent);
+    transform: scaleX(0); transform-origin: center;
+    transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .tab.on::after { transform: scaleX(1); }
+
+  /* ---------- 面板 / 新闻条目 ---------- */
+  .panel { display: none; padding-top: 2px; }
+  .panel.on { display: block; animation: fadeUp 0.28s ease both; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+  .phead {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 10.5px; font-weight: 700; color: var(--text3);
+    padding: 11px 2px 5px; letter-spacing: 0.02em;
+  }
+  .ptoggle {
+    background: transparent; border: 1px solid var(--border); color: var(--text3);
+    font-family: inherit; font-size: 10px; font-weight: 600;
+    padding: 2px 8px; border-radius: 999px; cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .ptoggle:hover, .ptoggle:active { border-color: var(--accent); color: var(--accent); }
+  .nitem { border-bottom: 1px solid var(--border); transition: background-color 0.25s ease; }
+  .nitem.flash { background: var(--accent-soft); border-radius: 8px; }
+  .nitem > summary {
+    display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: start;
+    padding: 12px 2px; cursor: pointer; list-style: none;
+    transition: opacity 0.15s ease;
+  }
+  .nitem > summary::-webkit-details-marker { display: none; }
+  .nitem > summary:active { opacity: 0.7; }
+  .nidx {
+    font-family: var(--mono); font-size: 9px; font-weight: 700; color: var(--text3);
+    text-align: center; line-height: 16px; height: 16px; margin-top: 2px;
+    border-radius: 5px; background: var(--bg-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+  .nitem[data-score="5"] .nidx { color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); }
+  .ntitle {
+    font-size: 13.5px; font-weight: 600; line-height: 1.52; letter-spacing: -0.005em;
+    text-wrap: pretty;
+  }
+  .nitem[open] .ntitle { color: var(--accent); }
+  .nside { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; padding-top: 3px; }
+  .nstars { font-size: 8px; letter-spacing: -0.4px; color: var(--amber); opacity: 0.9; }
+  .nsent { font-size: 9.5px; font-weight: 800; line-height: 1; }
+  .bull { color: var(--up-red); }
+  .bear { color: var(--up-green); }
+  .neu { color: var(--text3); }
+  .nbody { padding: 0 2px 13px 30px; animation: fadeUp 0.24s ease both; }
+  .ntag { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 7px; }
+  .ntag span {
+    font-size: 9.5px; font-weight: 600; padding: 1.5px 7px; border-radius: 5px;
+    background: var(--bg-subtle); color: var(--text2); letter-spacing: 0.01em;
+  }
+  .ntag .ntag-cat { background: var(--accent-soft); color: var(--accent); }
+  .nfact { font-size: 12.5px; line-height: 1.76; color: var(--text2); margin-bottom: 8px; }
+  .nimpact {
+    font-size: 12px; line-height: 1.68; color: var(--text);
+    background: var(--bg-subtle); border-left: 2px solid var(--accent);
+    padding: 7px 10px; border-radius: 0 8px 8px 0; margin-bottom: 9px;
+  }
+  .nimpact b {
+    color: var(--accent); font-size: 9.5px; font-weight: 800;
+    margin-right: 6px; letter-spacing: 0.04em;
+  }
+  .nfoot { display: flex; justify-content: flex-end; font-size: 11px; }
+  .nfoot a { color: var(--accent); font-weight: 700; text-decoration: none; }
+  .nfoot a:hover { text-decoration: underline; }
+  .nfoot .nolink { color: var(--text3); }
+  .empty { padding: 24px 8px; text-align: center; font-size: 12px; color: var(--text3); }
+
+  .btt {
+    position: fixed; right: 16px; bottom: max(18px, env(safe-area-inset-bottom));
+    z-index: 55; width: 34px; height: 34px; border-radius: 50%;
+    background: color-mix(in srgb, var(--bg-card) 90%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    color: var(--text2); border: 1px solid var(--border-strong);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    font-size: 13px; font-weight: 700; cursor: pointer;
+    opacity: 0; pointer-events: none; transform: translateY(8px);
+    transition: opacity 0.2s ease, transform 0.2s ease, border-color 0.15s ease;
+  }
+  .btt.show { opacity: 1; pointer-events: auto; transform: none; }
+  .btt:hover, .btt:active { border-color: var(--accent); color: var(--accent); }
+
+  footer {
+    margin-top: 20px; padding: 14px 0 8px;
+    border-top: 1px solid var(--border);
+    text-align: center; font-size: 10px; line-height: 1.9; color: var(--text3);
+  }
+  footer b { color: var(--text2); font-weight: 600; }
+
+  @media (min-width: 700px) {
+    .hero h1 { font-size: 25px; }
+    .mkt { gap: 10px; }
+    .mrow { padding: 5px 0; }
+    .mrow .sparkline { width: 46px; height: 15px; }
+    .mname { font-size: 12.5px; }
+    .mpct { font-size: 11.5px; }
+    .ntitle { font-size: 14.5px; }
+    .nfact { font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="pg" id="pg"></div>
+
+<header class="hdr">
+  <div class="wrap hdrin">
+    <div class="hl">
+      <span class="dot"></span>
+      <span class="hdate">12-10 周四</span>
+      <span class="epill">☕早报</span>
+    </div>
+    <div class="hr">
+      <select class="arch" aria-label="往期早中晚报" onchange="if(this.value) window.location.href=this.value"><option value="2026-12-10-am.html" selected>12-10 ☀️早报</option><option value="2026-12-09-pm.html">12-09 🌙晚报</option><option value="2026-12-09-close.html">12-09 🌇收盘</option><option value="2026-12-09-am.html">12-09 ☀️早报</option><option value="2026-12-08-pm.html">12-08 🌙晚报</option><option value="2026-12-08-close.html">12-08 🌇收盘</option><option value="2026-12-08-am.html">12-08 ☀️早报</option><option value="2026-12-07-pm.html">12-07 🌙晚报</option><option value="2026-12-07-close.html">12-07 🌇收盘</option><option value="2026-12-07-am.html">12-07 ☀️早报</option><option value="2026-12-06-am.html">12-06 ☀️早报</option><option value="2026-12-05-am.html">12-05 ☀️早报</option><option value="2026-12-04-pm.html">12-04 🌙晚报</option><option value="2026-12-04-close.html">12-04 🌇收盘</option><option value="2026-12-04-am.html">12-04 ☀️早报</option><option value="2026-12-03-pm.html">12-03 🌙晚报</option><option value="2026-12-03-close.html">12-03 🌇收盘</option><option value="2026-12-03-am.html">12-03 ☀️早报</option><option value="2026-12-02-pm.html">12-02 🌙晚报</option><option value="2026-12-02-close.html">12-02 🌇收盘</option><option value="2026-12-02-am.html">12-02 ☀️早报</option><option value="2026-12-01-pm.html">12-01 🌙晚报</option><option value="2026-12-01-close.html">12-01 🌇收盘</option><option value="2026-12-01-am.html">12-01 ☀️早报</option><option value="2026-11-30-pm.html">11-30 🌙晚报</option><option value="2026-11-30-close.html">11-30 🌇收盘</option><option value="2026-11-30-am.html">11-30 ☀️早报</option><option value="2026-11-28-am.html">11-28 ☀️早报</option><option value="2026-11-27-pm.html">11-27 🌙晚报</option><option value="2026-11-27-close.html">11-27 🌇收盘</option><option value="2026-11-27-am.html">11-27 ☀️早报</option><option value="2026-11-26-pm.html">11-26 🌙晚报</option><option value="2026-11-26-close.html">11-26 🌇收盘</option><option value="2026-11-26-am.html">11-26 ☀️早报</option><option value="2026-11-25-pm.html">11-25 🌙晚报</option><option value="2026-11-25-close.html">11-25 🌇收盘</option><option value="2026-11-25.html">11-25</option></select>
+      <button class="icon" id="tg" type="button" aria-label="切换深浅主题">☀️</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="kicker">MORNING BRIEF · 早报总览</div>
+    <h1>美联储再加息，AI财报分化</h1>
+    <div class="hmeta">
+      <span class="mood mood-neutral">⚖️ 震荡分化格局</span>
+      <span>周四 08:28 CST</span>
+    </div>
+  </section>
+
+  <section class="mkt"><details class="gcard us" open>  <summary class="gcap">    <span class="gtitle">🇺🇸 美股指数</span>    <span class="gmeta"><span class="gtally"><b class="tu">5↑</b><b class="td">2↓</b></span><i class="gcaret"></i></span>  </summary>  <div class="grows"><div class="mrow"><span class="mname">纳斯达克<em>24,063.38</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-0-0-IXIC" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.5 11.3,4.4 22.7,3.0 34.0,13.2 45.3,19.5 56.7,16.0 68.0,15.4 68,22" fill="url(#sp-0-0-IXIC)"/>  <polyline points="0.0,2.5 11.3,4.4 22.7,3.0 34.0,13.2 45.3,19.5 56.7,16.0 68.0,15.4" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="15.4" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+0.16%</span></span></div><div class="mrow"><span class="mname">标普500<em>7,258.07</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-0-1-GSPC" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.7 11.3,2.9 22.7,2.5 34.0,12.6 45.3,19.5 56.7,16.3 68.0,16.2 68,22" fill="url(#sp-0-1-GSPC)"/>  <polyline points="0.0,2.7 11.3,2.9 22.7,2.5 34.0,12.6 45.3,19.5 56.7,16.3 68.0,16.2" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="16.2" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+0.01%</span></span></div><div class="mrow"><span class="mname">道琼斯<em>50,735.17</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-0-2-DJI" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,9.0 11.3,2.5 22.7,4.5 34.0,12.6 45.3,19.5 56.7,13.0 68.0,13.1 68,22" fill="url(#sp-0-2-DJI)"/>  <polyline points="0.0,9.0 11.3,2.5 22.7,4.5 34.0,12.6 45.3,19.5 56.7,13.0 68.0,13.1" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="13.1" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-0.01%</span></span></div><div class="mrow"><span class="mname">费城半导体<em>9,228.14</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-0-3-SOX" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,4.4 11.3,8.5 22.7,2.5 34.0,12.7 45.3,18.6 56.7,19.5 68.0,14.8 68,22" fill="url(#sp-0-3-SOX)"/>  <polyline points="0.0,4.4 11.3,8.5 22.7,2.5 34.0,12.7 45.3,18.6 56.7,19.5 68.0,14.8" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="14.8" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+3.29%</span></span></div><details class="gmore"><summary>展开其余 3 项</summary><div class="gmore-body"><div class="mrow"><span class="mname">纳斯达克100<em>26,852.44</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-0-4-NDX" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,3.8 11.3,6.1 22.7,2.5 34.0,13.0 45.3,19.5 56.7,16.0 68.0,13.6 68,22" fill="url(#sp-0-4-NDX)"/>  <polyline points="0.0,3.8 11.3,6.1 22.7,2.5 34.0,13.0 45.3,19.5 56.7,16.0 68.0,13.6" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="13.6" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+0.60%</span></span></div><div class="mrow"><span class="mname">罗素2000<em>2,734.85</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-0-5-RUT" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,6.5 11.3,2.5 22.7,3.2 34.0,4.7 45.3,17.2 56.7,19.5 68.0,14.7 68,22" fill="url(#sp-0-5-RUT)"/>  <polyline points="0.0,6.5 11.3,2.5 22.7,3.2 34.0,4.7 45.3,17.2 56.7,19.5 68.0,14.7" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="14.7" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+0.68%</span></span></div><div class="mrow"><span class="mname">VIX恐慌<em>20.73</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-0-6-VIX" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,16.4 11.3,19.5 22.7,19.2 34.0,8.0 45.3,2.5 56.7,7.5 68.0,11.3 68,22" fill="url(#sp-0-6-VIX)"/>  <polyline points="0.0,16.4 11.3,19.5 22.7,19.2 34.0,8.0 45.3,2.5 56.7,7.5 68.0,11.3" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="11.3" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-5.04%</span></span></div></div></details><div class="gend"><span class="gtime">12-09 收</span></div></div></details><details class="gcard us" open>  <summary class="gcap">    <span class="gtitle">🚀 科技龙头</span>    <span class="gmeta"><span class="gtally"><b class="tu">6↑</b><b class="td">6↓</b></span><i class="gcaret"></i></span>  </summary>  <div class="grows"><div class="mrow"><span class="mname">英伟达<em>132.82</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-0-NVDA" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.5 11.3,5.6 22.7,6.4 34.0,13.8 45.3,18.9 56.7,19.5 68.0,17.6 68,22" fill="url(#sp-1-0-NVDA)"/>  <polyline points="0.0,2.5 11.3,5.6 22.7,6.4 34.0,13.8 45.3,18.9 56.7,19.5 68.0,17.6" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="17.6" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+2.28%</span></span></div><div class="mrow"><span class="mname">苹果<em>352.27</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-1-AAPL" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,8.4 11.3,8.9 22.7,17.5 34.0,19.5 45.3,12.0 56.7,2.5 68.0,6.2 68,22" fill="url(#sp-1-1-AAPL)"/>  <polyline points="0.0,8.4 11.3,8.9 22.7,17.5 34.0,19.5 45.3,12.0 56.7,2.5 68.0,6.2" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="6.2" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-0.50%</span></span></div><div class="mrow"><span class="mname">微软<em>457.89</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-2-MSFT" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,3.4 11.3,2.7 22.7,8.7 34.0,19.5 45.3,14.1 56.7,2.5 68.0,14.5 68,22" fill="url(#sp-1-2-MSFT)"/>  <polyline points="0.0,3.4 11.3,2.7 22.7,8.7 34.0,19.5 45.3,14.1 56.7,2.5 68.0,14.5" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="14.5" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-3.98%</span></span></div><div class="mrow"><span class="mname">特斯拉<em>349.02</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-3-TSLA" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.6 11.3,2.5 22.7,2.5 34.0,5.7 45.3,15.2 56.7,16.0 68.0,19.5 68,22" fill="url(#sp-1-3-TSLA)"/>  <polyline points="0.0,2.6 11.3,2.5 22.7,2.5 34.0,5.7 45.3,15.2 56.7,16.0 68.0,19.5" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="19.5" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-4.30%</span></span></div><details class="gmore"><summary>展开其余 8 项</summary><div class="gmore-body"><div class="mrow"><span class="mname">谷歌<em>282.54</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-4-GOOGL" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.5 11.3,10.6 22.7,10.6 34.0,16.7 45.3,14.4 56.7,17.5 68.0,19.5 68,22" fill="url(#sp-1-4-GOOGL)"/>  <polyline points="0.0,2.5 11.3,10.6 22.7,10.6 34.0,16.7 45.3,14.4 56.7,17.5 68.0,19.5" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="19.5" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-0.71%</span></span></div><div class="mrow"><span class="mname">亚马逊<em>257.55</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-5-AMZN" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.5 11.3,2.5 22.7,10.4 34.0,19.5 45.3,17.9 56.7,9.0 68.0,13.0 68,22" fill="url(#sp-1-5-AMZN)"/>  <polyline points="0.0,2.5 11.3,2.5 22.7,10.4 34.0,19.5 45.3,17.9 56.7,9.0 68.0,13.0" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="13.0" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-0.72%</span></span></div><div class="mrow"><span class="mname">Meta<em>651.17</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-6-META" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,8.7 11.3,9.5 22.7,18.6 34.0,19.5 45.3,7.4 56.7,2.5 68.0,7.1 68,22" fill="url(#sp-1-6-META)"/>  <polyline points="0.0,8.7 11.3,9.5 22.7,18.6 34.0,19.5 45.3,7.4 56.7,2.5 68.0,7.1" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="7.1" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-1.43%</span></span></div><div class="mrow"><span class="mname">博通<em>316.37</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-7-AVGO" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,3.6 11.3,4.4 22.7,2.5 34.0,16.0 45.3,19.5 56.7,18.6 68.0,16.4 68,22" fill="url(#sp-1-7-AVGO)"/>  <polyline points="0.0,3.6 11.3,4.4 22.7,2.5 34.0,16.0 45.3,19.5 56.7,18.6 68.0,16.4" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="16.4" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+1.39%</span></span></div><div class="mrow"><span class="mname">台积电<em>341.43</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-8-TSM" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.5 11.3,5.7 22.7,3.4 34.0,10.8 45.3,18.2 56.7,19.5 68.0,17.9 68,22" fill="url(#sp-1-8-TSM)"/>  <polyline points="0.0,2.5 11.3,5.7 22.7,3.4 34.0,10.8 45.3,18.2 56.7,19.5 68.0,17.9" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="17.9" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+1.12%</span></span></div><div class="mrow"><span class="mname">AMD<em>437.85</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-9-AMD" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,8.9 11.3,10.3 22.7,2.5 34.0,11.8 45.3,17.2 56.7,19.5 68.0,15.0 68,22" fill="url(#sp-1-9-AMD)"/>  <polyline points="0.0,8.9 11.3,10.3 22.7,2.5 34.0,11.8 45.3,17.2 56.7,19.5 68.0,15.0" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="15.0" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+4.51%</span></span></div><div class="mrow"><span class="mname">美光<em>739.08</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-10-MU" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,7.7 11.3,9.9 22.7,2.5 34.0,8.5 45.3,17.2 56.7,19.5 68.0,6.4 68,22" fill="url(#sp-1-10-MU)"/>  <polyline points="0.0,7.7 11.3,9.9 22.7,2.5 34.0,8.5 45.3,17.2 56.7,19.5 68.0,6.4" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="6.4" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+11.11%</span></span></div><div class="mrow"><span class="mname">Palantir<em>188.41</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-1-11-PLTR" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,14.8 11.3,9.7 22.7,12.9 34.0,18.9 45.3,19.5 56.7,8.8 68.0,2.5 68,22" fill="url(#sp-1-11-PLTR)"/>  <polyline points="0.0,14.8 11.3,9.7 22.7,12.9 34.0,18.9 45.3,19.5 56.7,8.8 68.0,2.5" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="2.5" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+2.16%</span></span></div></div></details><div class="gend"><span class="gtime">12-09 收</span></div></div></details><details class="gcard cn" open>  <summary class="gcap">    <span class="gtitle">🇨🇳 A股/港股</span>    <span class="gmeta"><span class="gtally"><b class="tu">2↑</b><b class="td">7↓</b></span><i class="gcaret"></i></span>  </summary>  <div class="grows"><div class="mrow"><span class="mname">上证指数<em>3,635.07</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-2-0-000001SS" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,6.2 11.3,2.5 22.7,3.4 34.0,14.9 45.3,19.5 56.7,9.6 68.0,10.8 68,22" fill="url(#sp-2-0-000001SS)"/>  <polyline points="0.0,6.2 11.3,2.5 22.7,3.4 34.0,14.9 45.3,19.5 56.7,9.6 68.0,10.8" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="10.8" r="2.2" fill="#10b981"/></svg><span class="mpct neg-green">-0.12%</span></span></div><div class="mrow"><span class="mname">深证成指<em>10,667.45</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-2-1-399001SZ" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,4.7 11.3,2.5 22.7,3.5 34.0,15.8 45.3,19.5 56.7,13.3 68.0,17.0 68,22" fill="url(#sp-2-1-399001SZ)"/>  <polyline points="0.0,4.7 11.3,2.5 22.7,3.5 34.0,15.8 45.3,19.5 56.7,13.3 68.0,17.0" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="17.0" r="2.2" fill="#10b981"/></svg><span class="mpct neg-green">-0.93%</span></span></div><div class="mrow"><span class="mname">创业板指<em>2,304.29</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-2-2-399006SZ" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,3.9 11.3,2.5 22.7,4.3 34.0,14.6 45.3,19.5 56.7,16.3 68.0,19.2 68,22" fill="url(#sp-2-2-399006SZ)"/>  <polyline points="0.0,3.9 11.3,2.5 22.7,4.3 34.0,14.6 45.3,19.5 56.7,16.3 68.0,19.2" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="19.2" r="2.2" fill="#10b981"/></svg><span class="mpct neg-green">-1.35%</span></span></div><div class="mrow"><span class="mname">科创50<em>1,381.00</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-2-3-000688SS" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,8.9 11.3,2.5 22.7,6.1 34.0,11.5 45.3,19.5 56.7,10.2 68.0,6.6 68,22" fill="url(#sp-2-3-000688SS)"/>  <polyline points="0.0,8.9 11.3,2.5 22.7,6.1 34.0,11.5 45.3,19.5 56.7,10.2 68.0,6.6" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="6.6" r="2.2" fill="#f43f5e"/></svg><span class="mpct pos-red">+1.09%</span></span></div><details class="gmore"><summary>展开其余 5 项</summary><div class="gmore-body"><div class="mrow"><span class="mname">沪深300<em>3,995.85</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-2-4-000300SS" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.5 11.3,3.7 22.7,6.8 34.0,17.2 45.3,19.5 56.7,15.7 68.0,19.2 68,22" fill="url(#sp-2-4-000300SS)"/>  <polyline points="0.0,2.5 11.3,3.7 22.7,6.8 34.0,17.2 45.3,19.5 56.7,15.7 68.0,19.2" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="19.2" r="2.2" fill="#10b981"/></svg><span class="mpct neg-green">-0.45%</span></span></div><div class="mrow"><span class="mname">中证500<em>6,494.16</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-2-5-000905SS" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,9.5 11.3,4.0 22.7,2.5 34.0,15.2 45.3,19.5 56.7,7.5 68.0,9.6 68,22" fill="url(#sp-2-5-000905SS)"/>  <polyline points="0.0,9.5 11.3,4.0 22.7,2.5 34.0,15.2 45.3,19.5 56.7,7.5 68.0,9.6" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="9.6" r="2.2" fill="#10b981"/></svg><span class="mpct neg-green">-0.45%</span></span></div><div class="mrow"><span class="mname">中证1000<em>6,115.92</em></span><span class="mright"><span class="mpct neg-green">-0.96%</span></span></div><div class="mrow"><span class="mname">上证50<em>2,823.69</em></span><span class="mright"><span class="mpct pos-red">+0.12%</span></span></div><div class="mrow"><span class="mname">恒生指数<em>22,443.29</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-2-8-HSI" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.5 11.3,6.9 22.7,11.0 34.0,19.5 45.3,16.9 56.7,10.5 68.0,14.0 68,22" fill="url(#sp-2-8-HSI)"/>  <polyline points="0.0,2.5 11.3,6.9 22.7,11.0 34.0,19.5 45.3,16.9 56.7,10.5 68.0,14.0" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="14.0" r="2.2" fill="#10b981"/></svg><span class="mpct neg-green">-0.49%</span></span></div></div></details><div class="gend"><span class="gtime">12-09 收</span></div></div></details><details class="gcard us" open>  <summary class="gcap">    <span class="gtitle">🌍 大宗外汇</span>    <span class="gmeta"><span class="gtally"><b class="tu">5↑</b><b class="td">5↓</b></span><i class="gcaret"></i></span>  </summary>  <div class="grows"><div class="mrow"><span class="mname">黄金<em>3,840.00</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-3-0-GCF" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,19.5 11.3,15.4 22.7,8.0 34.0,7.0 45.3,6.9 56.7,5.9 68.0,2.5 68,22" fill="url(#sp-3-0-GCF)"/>  <polyline points="0.0,19.5 11.3,15.4 22.7,8.0 34.0,7.0 45.3,6.9 56.7,5.9 68.0,2.5" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="2.5" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+1.13%</span></span></div><div class="mrow"><span class="mname">WTI原油<em>82.19</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-3-1-CLF" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,4.3 11.3,2.5 22.7,10.8 34.0,14.6 45.3,19.5 56.7,17.3 68.0,17.6 68,22" fill="url(#sp-3-1-CLF)"/>  <polyline points="0.0,4.3 11.3,2.5 22.7,10.8 34.0,14.6 45.3,19.5 56.7,17.3 68.0,17.6" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="17.6" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-0.12%</span></span></div><div class="mrow"><span class="mname">布伦特原油<em>88.20</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-3-2-BZF" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,3.8 11.3,2.5 22.7,8.2 34.0,11.3 45.3,15.5 56.7,13.4 68.0,19.5 68,22" fill="url(#sp-3-2-BZF)"/>  <polyline points="0.0,3.8 11.3,2.5 22.7,8.2 34.0,11.3 45.3,15.5 56.7,13.4 68.0,19.5" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="19.5" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-2.81%</span></span></div><div class="mrow"><span class="mname">白银<em>46.90</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-3-3-SIF" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,19.5 11.3,13.5 22.7,6.6 34.0,7.6 45.3,11.9 56.7,10.7 68.0,2.5 68,22" fill="url(#sp-3-3-SIF)"/>  <polyline points="0.0,19.5 11.3,13.5 22.7,6.6 34.0,7.6 45.3,11.9 56.7,10.7 68.0,2.5" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="2.5" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+4.41%</span></span></div><details class="gmore"><summary>展开其余 6 项</summary><div class="gmore-body"><div class="mrow"><span class="mname">铜<em>5.67</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-3-4-HGF" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,16.6 11.3,9.4 22.7,7.0 34.0,10.3 45.3,19.5 56.7,16.7 68.0,2.5 68,22" fill="url(#sp-3-4-HGF)"/>  <polyline points="0.0,16.6 11.3,9.4 22.7,7.0 34.0,10.3 45.3,19.5 56.7,16.7 68.0,2.5" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="2.5" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+3.06%</span></span></div><div class="mrow"><span class="mname">BTC<em>50,154.66</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-3-5-BTCUSD" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.5 11.3,15.4 22.7,19.5 34.0,13.6 45.3,11.8 56.7,12.0 68.0,7.0 68,22" fill="url(#sp-3-5-BTCUSD)"/>  <polyline points="0.0,2.5 11.3,15.4 22.7,19.5 34.0,13.6 45.3,11.8 56.7,12.0 68.0,7.0" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="7.0" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+6.04%</span></span></div><div class="mrow"><span class="mname">ETH<em>1,503.12</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-3-6-ETHUSD" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.5 11.3,14.4 22.7,19.5 34.0,13.3 45.3,12.6 56.7,13.4 68.0,9.0 68,22" fill="url(#sp-3-6-ETHUSD)"/>  <polyline points="0.0,2.5 11.3,14.4 22.7,19.5 34.0,13.3 45.3,12.6 56.7,13.4 68.0,9.0" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="9.0" r="2.2" fill="#10b981"/></svg><span class="mpct pos-green">+5.20%</span></span></div><div class="mrow"><span class="mname">离岸人民币<em>6.67</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-3-7-CNHX" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,2.5 68.0,19.5 68,22" fill="url(#sp-3-7-CNHX)"/>  <polyline points="0.0,2.5 68.0,19.5" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="19.5" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-0.04%</span></span></div><div class="mrow"><span class="mname">美元指数<em>104.58</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-3-8-DXYNYB" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,14.4 11.3,9.9 22.7,2.5 34.0,7.7 45.3,17.4 56.7,13.7 68.0,19.5 68,22" fill="url(#sp-3-8-DXYNYB)"/>  <polyline points="0.0,14.4 11.3,9.9 22.7,2.5 34.0,7.7 45.3,17.4 56.7,13.7 68.0,19.5" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="19.5" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-0.15%</span></span></div><div class="mrow"><span class="mname">美债10Y<em>4.94</em></span><span class="mright"><svg class="sparkline" width="68" height="22" viewBox="0 0 68 22" fill="none" aria-hidden="true">  <defs>    <linearGradient id="sp-3-9-TNX" x1="0" y1="0" x2="0" y2="1">      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.34"/>      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0"/>    </linearGradient>  </defs>  <polygon points="0,22 0.0,5.2 11.3,2.5 22.7,2.5 34.0,9.1 45.3,11.3 56.7,11.3 68.0,19.5 68,22" fill="url(#sp-3-9-TNX)"/>  <polyline points="0.0,5.2 11.3,2.5 22.7,2.5 34.0,9.1 45.3,11.3 56.7,11.3 68.0,19.5" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>  <circle cx="68.0" cy="19.5" r="2.2" fill="#f43f5e"/></svg><span class="mpct neg-red">-1.34%</span></span></div></div></details><div class="gend"><span class="gtime">12-09 收</span></div></div></details></section>
+  <div class="chips-wrap"><div class="chips"><a class="chip" href="#us-1"><b>🔥</b><span>美联储加息25基点，明年或再加两次</span><i>›</i></a><a class="chip" href="#us-2"><b>🔥</b><span>英伟达补交季报，披露三部门调查</span><i>›</i></a><a class="chip" href="#us-3"><b>🔥</b><span>博通业绩超预期，AI芯片收入增245%</span><i>›</i></a></div></div>
+
+  <details class="ov" open>
+    <summary><span>🧭 今日早报主编全景总览</span><span class="ovh"></span></summary>
+    <div class="ovtext">美股在美联储公布利率预测后剧烈震荡，盘后股指期货小幅走高。美联储如期加息25个基点，点阵图指向2027年再加息两次，下一关是美国CPI。博通AI芯片收入大增，英伟达补交季报并披露监管调查。布油收低，现货金一度站上3840美元，比特币遭遇抛售。A股盘前关注近900亿元铁路项目、电池安全新规提案和具身智能新品，银行间7天期资金利率降至逾六年低位。</div>
+  </details>
+
+  <div class="tabs" role="tablist"><button class="tab on" type="button" data-tab="us" role="tab" aria-selected="true">美股<em>6</em></button><button class="tab" type="button" data-tab="cn" role="tab" aria-selected="false">A股<em>5</em></button><button class="tab" type="button" data-tab="gen" role="tab" aria-selected="false">国际<em>4</em></button></div>
+  <section class="panel on" data-panel="us" role="tabpanel"><div class="phead"><span>🇺🇸 隔夜美股与全球财经</span><button class="ptoggle" type="button" data-expanded="0">展开全部</button></div><details class="nitem" id="us-1" data-score="5" data-sentiment="bear" open><summary><span class="nidx">01</span><span class="ntitle">美联储加息25基点，明年或再加两次</span><span class="nside"><span class="nstars">★★★★★</span><span class="nsent bear">▼</span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">美联储</span><span class="ntag-src">美联储 · 03:00</span></div><p class="nfact">美联储在12月8日至9日会议上如期加息25个基点，为2026年第二次加息。最新点阵图指向2027年再加息两次、2028年才降息。主席凯文·沃什称通胀仍然过高。香港金管局随后加息25个基点至4.5%。</p><div class="nimpact"><b>逻辑</b>利率预测偏鹰，长久期科技股估值面临压力。香港基准利率随之上调，港股地产和高负债板块对融资成本更敏感。</div><div class="nfoot"><a href="https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209b.htm" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details>
+<details class="nitem" id="us-2" data-score="5" data-sentiment="bear"><summary><span class="nidx">02</span><span class="ntitle">英伟达补交季报，披露三部门调查</span><span class="nside"><span class="nstars">★★★★★</span><span class="nsent bear">▼</span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">科技</span><span class="ntag-src">CNBC科技 · 07:53</span></div><p class="nfact">英伟达在延长期限内提交10-Q季报，披露美国证交会、司法部和商务部正调查涉及Megaspeed等方面的事项。公司还提示投资者诉讼、股价波动及潜在出口处罚风险。财联社报英伟达盘后涨超3%。</p><div class="nimpact"><b>逻辑</b>补交季报缓解了披露延期带来的不确定性，调查及潜在出口处罚仍可能影响市场对英伟达海外业务的预期。</div><div class="nfoot"><a href="https://www.cnbc.com/2026/12/09/nvidia-files-delayed-10-q-after-jensen-huang-return.html" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details>
+<details class="nitem" id="us-3" data-score="5" data-sentiment="bull"><summary><span class="nidx">03</span><span class="ntitle">博通业绩超预期，AI芯片收入增245%</span><span class="nside"><span class="nstars">★★★★★</span><span class="nsent bull">▲</span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">财报</span><span class="ntag-src">CNBC科技 · 07:12</span></div><p class="nfact">博通第四财季业绩超出预期，AI芯片收入增长245%，并给出强劲指引。MarketWatch报道称，博通预计营收将翻倍，股价在财报发布后上涨。财报公布前，对AI基础设施建设的担忧持续压制相关股票。</p><div class="nimpact"><b>逻辑</b>AI芯片高增和强劲指引为定制加速器需求提供支撑，利好相关芯片及配套供应链，后续仍看收入兑现。</div><div class="nfoot"><a href="https://www.cnbc.com/2026/12/09/broadcom-avgo-q4-2026-earnings-report.html" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details>
+<details class="nitem" id="us-4" data-score="4" data-sentiment="neu"><summary><span class="nidx">04</span><span class="ntitle">美股随利率预期震荡，盘后期指微升</span><span class="nside"><span class="nstars">★★★★</span><span class="nsent neu">●</span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">美股</span><span class="ntag-src">CNBC世界 · 08:21</span></div><p class="nfact">美联储公布利率预测后，美股在常规交易时段剧烈震荡，盘后股指期货小幅走高。微软录得6月以来最差单日表现，分析师指向网络安全担忧和欧洲云监管。美国11月CPI将于周四公布，CNBC报道整体指数预计下降0.1%。</p><div class="nimpact"><b>逻辑</b>期指微升显示风险偏好有所修复，微软走弱反映云板块仍有独立风险。CPI若偏离预期，利率敏感资产或再度波动。</div><div class="nfoot"><a href="https://www.cnbc.com/2026/12/09/stock-market-today-live-updates.html" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details>
+<details class="nitem" id="us-5" data-score="4" data-sentiment="neu"><summary><span class="nidx">05</span><span class="ntitle">美国原油累库压过油轮遇袭，布油收低</span><span class="nside"><span class="nstars">★★★★</span><span class="nsent neu">●</span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">宏观</span><span class="ntag-src">Investing商品 · 06:19</span></div><p class="nfact">布伦特原油收低，美国原油库存明显增加，抵消了油轮遇袭带来的供应担忧。另据《金融时报》，尽管面临伊朗袭击风险，美国官员仍敦促船东增加经霍尔木兹海峡运输的原油量。</p><div class="nimpact"><b>逻辑</b>美国累库压制短线油价，霍尔木兹通航风险仍可能推高运费及风险溢价，油运与炼化板块的反应或有分化。</div><div class="nfoot"><a href="https://www.investing.com/news/commodities-news/oil-steadies-as-traders-weigh-tanker-attacks-against-supply-glut-concerns-5075212" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details>
+<details class="nitem" id="us-6" data-score="4" data-sentiment="neu"><summary><span class="nidx">06</span><span class="ntitle">日本批发通胀升至7.7%，加息预期升温</span><span class="nside"><span class="nstars">★★★★</span><span class="nsent neu">●</span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">宏观</span><span class="ntag-src">路透（Investing转载） · 08:07</span></div><p class="nfact">日本11月国内企业商品物价指数同比上涨7.7%，高于7.2%的预期及7.1%的前值。路透调查预计，日本央行将在12月加息，并于2027年再加息两次，将政策利率推至2%。</p><div class="nimpact"><b>逻辑</b>批发价格超预期强化日本央行收紧政策的理由，日债收益率和日元对加息预期更敏感，出口股面临汇率扰动。</div><div class="nfoot"><a href="https://www.investing.com/news/economy-news/boj-to-raise-rates-in-december-and-twice-more-to-reach-2-next-year-reuters-poll-5077661" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details></section>
+<section class="panel" data-panel="cn" role="tabpanel"><div class="phead"><span>🇨🇳 A 股盘前与国内宏观</span><button class="ptoggle" type="button" data-expanded="0">展开全部</button></div><details class="nitem" id="cn-1" data-score="4" data-sentiment="bull"><summary><span class="nidx">01</span><span class="ntitle">发改委批复892亿元永清广铁路建议书</span><span class="nside"><span class="nstars">★★★★</span><span class="nsent bull">▲</span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">政策</span><span class="ntag-src">新浪财经 · 07:59</span></div><p class="nfact">国家发展改革委批复新建永州至清远至广州铁路项目建议书。线路全长417公里，总投资约892.25亿元。发改委12月9日披露，项目有助于完善区域高速铁路网布局，服务粤港澳大湾区建设和中部地区发展。</p><div class="nimpact"><b>逻辑</b>大体量铁路项目有望带动勘察设计、基建施工和轨交设备需求，上市公司订单兑现仍取决于项目推进及后续招标。</div><div class="nfoot"><span class="nolink">快讯</span></div></div></details>
+<details class="nitem" id="cn-2" data-score="4" data-sentiment="neu"><summary><span class="nidx">02</span><span class="ntitle">动力电池拟引入碰撞后1小时安全要求</span><span class="nside"><span class="nstars">★★★★</span><span class="nsent neu">●</span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">产业</span><span class="ntag-src">南华早报 · 08:00</span></div><p class="nfact">据《南华早报》，中国拟收紧电动车动力电池安全要求，拟要求新款及现有电动车电池在碰撞后一小时内不起火、不爆炸。受访分析师认为，更严格的安全要求可能促使头部企业加快向固态电池技术过渡。</p><div class="nimpact"><b>逻辑</b>提案抬高整车与电池企业的安全验证门槛，也可能为热防护材料、检测设备及固态电池研发带来需求。</div><div class="nfoot"><a href="https://www.scmp.com/business/china-evs/article/3377436/chinas-new-ev-battery-safety-rules-could-accelerate-shift-solid-state-tech-analysts" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details>
+<details class="nitem" id="cn-3" data-score="4" data-sentiment="bull"><summary><span class="nidx">03</span><span class="ntitle">DR007降至1.2685%，创逾六年新低</span><span class="nside"><span class="nstars">★★★★</span><span class="nsent bull">▲</span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">资金</span><span class="ntag-src">上海证券报（同花顺转载） · 07:29</span></div><p class="nfact">12月9日，银行间存款类机构7天期质押式回购加权平均利率降至1.2685%，为2020年5月以来最低。跨月后非银隔夜融资成本回落，12月以来央行加量续作3个月期买断式逆回购，提供跨年资金。</p><div class="nimpact"><b>逻辑</b>短端资金成本回落有助于缓解年末流动性压力，对券商和利率敏感板块形成支撑，月中缴税仍可能带来波动。</div><div class="nfoot"><a href="https://news.10jqka.com.cn/20261210/c682721265.shtml" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details>
+<details class="nitem" id="cn-4" data-score="4" data-sentiment="bull"><summary><span class="nidx">04</span><span class="ntitle">地平线发布首代具身世界模型HWM-0</span><span class="nside"><span class="nstars">★★★★</span><span class="nsent bull">▲</span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">产业</span><span class="ntag-src">新浪财经 · 08:18</span></div><p class="nfact">地平线机器人实验室12月9日发布首代具身基座世界模型HWM-0。模型采用统一世界建模，将具身理解、世界预测和动作预测整合在同一模型中，并从逾10万小时的人类、机器人及仿真交互经验中学习。</p><div class="nimpact"><b>逻辑</b>新品为机器人仿真训练、数据采集和端侧算力提供产业催化，相关公司能否受益仍取决于量产验证及订单落地。</div><div class="nfoot"><a href="https://finance.eastmoney.com/a/202612103951863424.html" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details>
+<details class="nitem" id="cn-5" data-score="3" data-sentiment="bull"><summary><span class="nidx">05</span><span class="ntitle">ETF净流入6.65亿元，科创50ETF居首</span><span class="nside"><span class="nstars">★★★</span><span class="nsent bull">▲</span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">资金</span><span class="ntag-src">同花顺 · 08:14</span></div><p class="nfact">同花顺iFinD数据显示，12月9日ETF整体净流入6.65亿元，股票型净流入3.25亿元，宽基型净流入19.64亿元。易方达上证科创板50ETF净流入62.54亿元，嘉实中证500ETF净流入42.58亿元。</p><div class="nimpact"><b>逻辑</b>资金向部分科技及中盘宽基产品集中，有助于观察盘前风格偏好，整体净流入规模显示增量资金仍较有限。</div><div class="nfoot"><a href="https://news.10jqka.com.cn/20261210/c682724216.shtml" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details></section>
+<section class="panel" data-panel="gen" role="tabpanel"><div class="phead"><span>🌐 国际时政与前沿科技</span><button class="ptoggle" type="button" data-expanded="0">展开全部</button></div><details class="nitem" id="gen-1" data-score="4" data-sentiment="neu"><summary><span class="nidx">01</span><span class="ntitle">美国参院拨款案受阻，停摆期限逼近</span><span class="nside"><span class="nstars">★★★★</span><span class="nsent neu"></span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">国际</span><span class="ntag-src">CNBC世界 · 08:08</span></div><p class="nfact">美国参议院拨款案的程序性动议以45票赞成、50票反对未获通过。众议院已通过范围较窄的临时拨款案，拟将政府资金维持至2027年3月19日。现有拨款将于12月11日到期，两院仍需就拨款方案达成一致。</p><div class="nfoot"><a href="https://www.cnbc.com/2026/12/09/house-senate-government-shutdown.html" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details>
+<details class="nitem" id="gen-2" data-score="4" data-sentiment="neu"><summary><span class="nidx">02</span><span class="ntitle">融资受阻，Nscale暂停Anthropic项目</span><span class="nside"><span class="nstars">★★★★</span><span class="nsent neu"></span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">AI科技</span><span class="ntag-src">彭博科技 · 07:29</span></div><p class="nfact">AI云服务商Nscale因融资问题暂停其在美国西弗吉尼亚州一个大型数据中心项目的建设。该项目原拟为Anthropic提供算力，是其基础设施建设中的重要项目。工程何时复工，现有报道未给出时间表。</p><div class="nfoot"><a href="https://www.bloomberg.com/news/articles/2026-12-09/nscale-pauses-construction-of-a-major-data-center-for-anthropic" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details>
+<details class="nitem" id="gen-3" data-score="3" data-sentiment="neu"><summary><span class="nidx">03</span><span class="ntitle">鲁比奥淡化俄乌短期达成和平协议前景</span><span class="nside"><span class="nstars">★★★</span><span class="nsent neu"></span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">地缘</span><span class="ntag-src">金融时报 · 06:35</span></div><p class="nfact">美国国务卿鲁比奥对俄乌短期内达成和平协议表示怀疑，并批评乌克兰总统泽连斯基。这番表态距美国联邦调查局局长帕特尔访问莫斯科仅数日。路透报道称，美方已证实帕特尔此行会见了俄罗斯官员。</p><div class="nfoot"><a href="https://www.ft.com/content/a6b9b19d-57a2-457d-b068-905ec51b05cb?syn-25a6b1a6=1" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details>
+<details class="nitem" id="gen-4" data-score="3" data-sentiment="neu"><summary><span class="nidx">04</span><span class="ntitle">OpenAI公布ChatGPT安全干预措施</span><span class="nside"><span class="nstars">★★★</span><span class="nsent neu"></span></span></summary><div class="nbody"><div class="ntag"><span class="ntag-cat">AI科技</span><span class="ntag-src">CNBC科技 · 05:40</span></div><p class="nfact">OpenAI公布面向ChatGPT的新干预措施，旨在降低潜在有害情形带来的风险。这些措施由OpenAI与Moonshot合作开发，后者开发用于识别和遏制滥用及暴力行为的技术。</p><div class="nfoot"><a href="https://www.cnbc.com/2026/12/09/openai-chatgpt-violence-safeguards.html" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a></div></div></details></section>
+
+  <footer>
+    <div>官方一手 · <b>美联储 / SEC / 欧洲央行</b></div>
+    <div><b>彭博 · FT · 路透 · WSJ · MarketWatch · CNBC · Investing · 日经亚洲 · 南华早报</b></div>
+    <div>国内快讯 · <b>财联社 · 新浪财经 · 东方财富 · 同花顺</b></div>
+    <div style="margin-top:5px">行情 Yahoo / Yahoo 备用 / 东财·新浪 · 早 08:28 / 收 15:28 / 晚 21:58</div>
+  </footer>
+</main>
+
+<button class="btt" id="btt" type="button" aria-label="回到顶部">↑</button>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var tg = document.getElementById("tg");
+    var metaTheme = document.querySelector('meta[name="theme-color"]');
+    function apply(t) {
+      root.setAttribute("data-theme", t);
+      tg.textContent = t === "dark" ? "☀️" : "🌙";
+      if (metaTheme) metaTheme.setAttribute("content", t === "dark" ? "#080b13" : "#f4f6fa");
+    }
+    apply(root.getAttribute("data-theme") || "dark");
+    tg.addEventListener("click", function () {
+      var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      try { localStorage.setItem("brief-theme", next); } catch (e) {}
+      apply(next);
+    });
+
+    var pg = document.getElementById("pg");
+    var btt = document.getElementById("btt");
+    window.addEventListener("scroll", function () {
+      var top = window.scrollY || document.documentElement.scrollTop;
+      var h = document.documentElement.scrollHeight - window.innerHeight;
+      pg.style.width = (h > 0 ? Math.min(100, (top / h) * 100) : 0) + "%";
+      if (btt) btt.classList.toggle("show", top > 360);
+    }, { passive: true });
+    if (btt) {
+      btt.addEventListener("click", function () {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+
+    var tabs = [].slice.call(document.querySelectorAll(".tab"));
+    var panels = [].slice.call(document.querySelectorAll(".panel"));
+    function pick(key) {
+      tabs.forEach(function (t) {
+        var on = t.dataset.tab === key;
+        t.classList.toggle("on", on);
+        t.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      panels.forEach(function (p) { p.classList.toggle("on", p.dataset.panel === key); });
+    }
+    tabs.forEach(function (t) {
+      t.addEventListener("click", function () { pick(t.dataset.tab); });
+    });
+
+    // 面板右上角「展开全部 / 收起全部」
+    document.querySelectorAll(".ptoggle").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var panel = btn.closest(".panel");
+        if (!panel) return;
+        var expand = btn.getAttribute("data-expanded") !== "1";
+        panel.querySelectorAll(".nitem").forEach(function (d) {
+          if (expand) d.setAttribute("open", "");
+          else d.removeAttribute("open");
+        });
+        btn.setAttribute("data-expanded", expand ? "1" : "0");
+        btn.textContent = expand ? "收起全部" : "展开全部";
+      });
+    });
+
+    // 必读 chip / 外部锚点：自动切到对应 Tab、展开该条并高亮一下
+    function jumpToHash() {
+      var hash = window.location.hash;
+      if (!hash || hash.length < 2) return;
+      var el;
+      try { el = document.querySelector(hash); } catch (e) { return; }
+      if (!el) return;
+      var panel = el.closest(".panel");
+      if (panel) pick(panel.dataset.panel);
+      if (el.tagName === "DETAILS") el.setAttribute("open", "");
+      el.scrollIntoView({ block: "center" });
+      el.classList.remove("flash");
+      void el.offsetWidth;
+      el.classList.add("flash");
+      setTimeout(function () { el.classList.remove("flash"); }, 1400);
+    }
+    window.addEventListener("hashchange", jumpToHash);
+    jumpToHash();
+  })();
+</script>
+</body>
+</html>
