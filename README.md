@@ -2,6 +2,8 @@
 
 每天三个时点，抓取官方一手公告 + 全球财经媒体 + 国内四家快讯，配合跨市场行情，
 调用大模型做去重、精译、重磅评级，生成一个手机端优先的静态网页，并推送一张飞书入口卡片。
+A 股指数行情/走势、同花顺快讯与收盘盘面情绪已接入同花顺官方开源的
+[`Hithink-Tech-Org/Financial-API`](https://github.com/Hithink-Tech-Org/Financial-API)（可选，未配 Key 自动回退原有源）。
 
 > 本文档面向「接手这个仓库的人或大模型」。读完应该能直接改代码，不用先通读 2000 行。
 > 最后更新：2026-11-28，对应提交 `3daa994`。
@@ -88,7 +90,8 @@ GitHub Actions: .github/workflows/brief.yml
 | `_index_history(sym)` | 指数 7 日走势，东财失败退新浪 |
 | `_match_index_row(...)` | 先按名称（含别名）精确匹配，再按代码匹配 |
 | `_quote_from_index_row(...)` | 用官方涨跌幅**反推**昨收，而不是直接信「昨收」字段 |
-| `get_a_market()` | A股/港股：东财 → 新浪 → Yahoo 三级源，逐只补齐 + 双源校验 + 缺失清单 |
+| `get_a_market()` | A股/港股：同花顺官方 API（A 股主要指数，含 7 日走势）→ 东财 → 新浪 → Yahoo 逐只补齐 + 缺失清单 |
+| `_hithink_get()` / `_hithink_index_quotes()` / `_hithink_index_history()` / `_quote_from_hithink_index()` | 同花顺金融数据 API 封装：`X-api-key` 鉴权、`code == 0` 校验、限流/5xx 退避重试；未配 Key 返回空并回退原链路 |
 
 **标的定义**（改这里就改页面上的行情卡）：
 
@@ -101,7 +104,8 @@ GitHub Actions: .github/workflows/brief.yml
 |---|---|
 | `fetch_rss_within_hours(dict, hours, max_per_feed)` | 8 线程并发拉 RSS，按发布时间过滤窗口；**命中少于 8 条时自动放宽到 24h**；无时间戳的条目标为「近期」并排在有时间条目之后 |
 | `_call_cls_api()` | 财联社接口，兼容 `stock_news_global_cls` 与 `stock_info_global_cls` 两个名字 |
-| `fetch_cls_telegraph` / `fetch_sina_7x24` / `fetch_em_flash` / `fetch_ths_flash` | 四个国内快讯源，各自返回 `[{source, ts, text, link}]` |
+| `fetch_cls_telegraph` / `fetch_sina_7x24` / `fetch_em_flash` / `fetch_ths_flash` | 四个国内快讯源，各自返回 `[{source, ts, text, link}]`；`fetch_ths_flash` 优先走同花顺官方 API（`news/flash/list`），失败回退网页接口 |
+| `fetch_hithink_sentiment()` | 收盘报专用：同花顺官方涨停统计（家数/封板率/连板分布）+ 热股榜 Top10，拼成一段素材注入 LLM prompt |
 | `_dedup_key(text)` | 去标点空格后取前 34 字做指纹，吃掉同事件转载 |
 | `fetch_cn_flash(limit=90)` | 四源聚合 → 去重 → 按时间倒序混排，返回纯文本行 |
 
@@ -187,6 +191,7 @@ link        原文链接，没有则空
 | `LLM_FALLBACK_BASE_URL` | 可选 | 备用线路端点（当前为 dsrelay：`https://api.88api.net/v1`） |
 | `LLM_FALLBACK_MODEL` | 可选 | 备用线路模型（当前为 `deepseek-v4.1-flash`） |
 | `LLM_STREAM` | 可选 | 默认 `1`（流式）。置 `0` 退回一次性请求，仅当网关明确不支持流式时才需要 |
+| `HITHINK_FINANCE_API_KEY` | 可选 | 同花顺金融数据 API Key（<https://fuyao.aicubes.cn/admin/>）。配置后启用官方 A 股指数、同花顺快讯、收盘涨停情绪数据；不配则全部回退原信源 |
 | `FEISHU_WEBHOOK` | ✓ | 飞书机器人 webhook |
 | `SITE_URL` | 可选 | 自定义域名，不设则由 `GITHUB_REPOSITORY` 推导 |
 
@@ -234,6 +239,7 @@ link        原文链接，没有则空
 | Pages 有延迟 / 部署卡死 | 不再固定 `sleep 30`：`wait_pages.py` 轮询卡片链接到 200，失败自动调 rebuild API，仍失败就让 workflow 失败、不发卡片。要手动救站：`gh api -X POST repos/<owner>/<repo>/pages/builds` |
 | **524 = Cloudflare 等不到上游** | DeepSeek 前面挂着 Cloudflare，非流式请求必须等整段生成写完才发响应头，上游超过 100s 就回 `524`（2026-12-07 晚报三次重试全灭，整期降级成「仅行情」）。现在默认流式：响应头随第一个字回来，慢但还在吐字的连接不会被掐断；`timeout=75` 含义变成「多久收不到下一个分片就放弃」，**必须短于 100s**。真遇到 524 优先怀疑上游高峰拥塞，而不是 Key 或 prompt |
 | 日志时间戳全一样 | Actions 里 Python 的 `print` 是块缓冲，进程退出才一起刷出来，三行「第 x/3 次调用失败」会显示成同一毫秒——看不出重试间隔。workflow 已设 `PYTHONUNBUFFERED=1`，手动跑也加 `python -u` |
+| 同花顺 API 边界 | 官方公开 API 覆盖 A 股指数/个股/涨停统计/热榜/快讯等，但**不含港股美股行情**，且主力资金流向、高频动向、筹码形态、市场成交额预测、资讯事件库属于同花顺客户端端内专用能力，公开 Key 无权调用。未配 `HITHINK_FINANCE_API_KEY` 时脚本行为与旧版完全一致 |
 
 ---
 
@@ -277,3 +283,4 @@ gh run view <run-id> --log | grep '\[行情\]\|\[LLM\]\|\[RSS\]'
 | 2026-12-04 | Pages deploy 卡死导致早报链接 404 → 新增 `wait_pages.py` 发卡片前硬校验（轮询 200 + 失败自动 rebuild + 仍失败不发卡片），替换固定 `sleep 30` |
 | 2026-12-07 | 晚报 LLM 连续 `524` 整期降级成「仅行情」→ LLM 调用改流式（响应头先回，绕开 Cloudflare 100s 上限）、退避改 5s/15s 带抖动、401/欠费不再无意义重试、日志加 `PYTHONUNBUFFERED` |
 | 2026-12-09 | 只有一个 API 源不稳 → 加备用线路（dsrelay `deepseek-v4.1-flash`）：主线路整轮重试仍失败时自动切换，两条都挂才降级；日志新增 `[LLM] 线路就绪：…` |
+| 2026-12-16 | 接入同花顺官方开源金融数据 API（可选）：A 股 8 个主要指数快照+7日走势优先官方源、同花顺快讯改官方接口、收盘报注入涨停统计与热股榜情绪素材；未配 Key 全量回退旧源 |

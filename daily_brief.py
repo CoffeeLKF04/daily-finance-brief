@@ -31,6 +31,11 @@ LLM_FALLBACK_API_KEY = os.environ.get("LLM_FALLBACK_API_KEY", "")
 LLM_FALLBACK_BASE_URL = os.environ.get("LLM_FALLBACK_BASE_URL", "")
 LLM_FALLBACK_MODEL = os.environ.get("LLM_FALLBACK_MODEL", "")
 
+# 同花顺金融数据 API（官方开源项目 Hithink-Tech-Org/Financial-API）
+# 可选：配置后 A 股主要指数行情/走势与同花顺快讯优先走官方接口；未配置时自动沿用原有抓取源。
+HITHINK_API_KEY = os.environ.get("HITHINK_FINANCE_API_KEY", "").strip()
+HITHINK_BASE_URL = os.environ.get("HITHINK_FINANCE_BASE_URL", "https://fuyao.aicubes.cn").rstrip("/")
+
 BJ_TZ = datetime.timezone(datetime.timedelta(hours=8))
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
@@ -248,6 +253,54 @@ def _pct_limit(symbol):
     return 25.0
 
 
+def _hithink_get(path, params=None, timeout=15):
+    """调用同花顺金融数据 API（Financial-API）：校验 HTTP 200 且业务 code == 0。
+
+    未配置 HITHINK_API_KEY 时返回 None，调用方自动回退原有数据源；
+    限流(4001)/服务端异常(5xxx)/网络错误做 3 次指数退避重试；Key 只放请求头，不进日志。
+    """
+    if not HITHINK_API_KEY:
+        return None
+    url = f"{HITHINK_BASE_URL}{path}"
+    clean = {k: v for k, v in (params or {}).items() if v is not None}
+    headers = {"X-api-key": HITHINK_API_KEY, "User-Agent": HEADERS["User-Agent"]}
+    for attempt in range(3):
+        try:
+            r = requests.get(url, params=clean, headers=headers, timeout=timeout)
+        except requests.RequestException as e:
+            if attempt < 2:
+                time.sleep(1.0 * (2 ** attempt))
+                continue
+            print(f"[同花顺API] {path} 网络失败: {type(e).__name__}")
+            return None
+        if r.status_code == 429 or r.status_code >= 500:
+            if attempt < 2:
+                time.sleep(1.0 * (2 ** attempt))
+                continue
+            print(f"[同花顺API] {path} 失败: HTTP {r.status_code}")
+            return None
+        if r.status_code != 200:
+            print(f"[同花顺API] {path} 失败: HTTP {r.status_code}")
+            return None
+        try:
+            payload = r.json()
+        except ValueError:
+            print(f"[同花顺API] {path} 返回非 JSON")
+            return None
+        code = payload.get("code", -1)
+        if code == 0:
+            return payload.get("data") or {}
+        if code in (4001, 5001, 5002, 5003) and attempt < 2:
+            time.sleep(1.0 * (2 ** attempt))
+            continue
+        print(
+            f"[同花顺API] {path} 业务错误 code={code} "
+            f"msg={str(payload.get('message', ''))[:80]} request_id={payload.get('request_id', '')}"
+        )
+        return None
+    return None
+
+
 def _build_quote(name, symbol, price, prev, history, as_of="", source="Yahoo"):
     """统一封装行情并做合理性护栏：价格非正、涨跌幅离谱的数据一律不入库"""
     price, prev = _safe_float(price), _safe_float(prev)
@@ -388,6 +441,84 @@ A_INDEX_TARGETS = [
     ("恒生指数", "hkHSI", "^HSI", ["恒生指数"]),
     ("恒生科技", "hkHSTECH", "^HSTECH", ["恒生科技指数", "恒生科技"]),
 ]
+
+# 同花顺官方接口覆盖的 A 股指数（恒生系列/北证50 不在公开指数域内，继续走原快照源）
+HITHINK_INDEX_CODES = {
+    "上证指数": "000001.SH",
+    "深证成指": "399001.SZ",
+    "创业板指": "399006.SZ",
+    "科创50": "000688.SH",
+    "沪深300": "000300.SH",
+    "中证500": "000905.SH",
+    "中证1000": "000852.SH",
+    "上证50": "000016.SH",
+}
+
+
+def _hithink_index_quotes():
+    """同花顺官方指数快照（一次批量请求）。失败返回 {}，由原有东财/新浪/Yahoo 源兜底"""
+    if not HITHINK_API_KEY:
+        print("[行情] 未配置 HITHINK_FINANCE_API_KEY，指数跳过同花顺官方源")
+        return {}
+    data = _hithink_get(
+        "/api/a-share-index/prices/snapshot",
+        {"thscodes": ",".join(HITHINK_INDEX_CODES.values())},
+    )
+    if not data:
+        return {}
+    out = {}
+    for row in (data.get("item") or []):
+        code = str(row.get("thscode") or "").upper()
+        for name, thscode in HITHINK_INDEX_CODES.items():
+            if code == thscode:
+                out[name] = row
+                break
+    print(f"[行情] 同花顺官方指数快照命中 {len(out)}/{len(HITHINK_INDEX_CODES)} 个")
+    return out
+
+
+def _hithink_index_history(thscode, days=8):
+    """同花顺官方指数日线，返回 (最近 days 根收盘价, 最后交易日 YYYY-MM-DD)"""
+    now = datetime.datetime.now(BJ_TZ)
+    start = now - datetime.timedelta(days=40)
+    data = _hithink_get(
+        "/api/a-share-index/prices/historical",
+        {
+            "thscode": thscode,
+            "interval": "1d",
+            "start": int(start.timestamp() * 1000),
+            "end": int(now.timestamp() * 1000),
+        },
+    )
+    if not data:
+        return [], ""
+    vals, last_day = [], ""
+    for bar in (data.get("item") or []):
+        close = _safe_float(bar.get("close_price"))
+        if close and close > 0:
+            vals.append(close)
+            ms = bar.get("date_ms")
+            if isinstance(ms, (int, float)):
+                last_day = datetime.datetime.fromtimestamp(ms / 1000, BJ_TZ).strftime("%Y-%m-%d")
+    return vals[-days:], last_day
+
+
+def _quote_from_hithink_index(name, yf_symbol, row, thscode, want_history=True):
+    """用同花顺官方快照构造行情；昨收优先取接口 prev_price，并用涨跌幅反推校验"""
+    price = _safe_float(row.get("last_price"))
+    pct = _safe_float(row.get("price_change_ratio_pct"))
+    prev = _safe_float(row.get("prev_price"))
+    if price and pct is not None and pct > -100:
+        derived = price / (1 + pct / 100)
+        if not prev or abs((derived - prev) / prev * 100) > 0.15:
+            prev = derived
+    hist, last_day = [], ""
+    if want_history:
+        hist, last_day = _hithink_index_history(thscode)
+    if hist and price:
+        hist = hist[:-1] + [price]
+    return _build_quote(name, yf_symbol or thscode, price, prev, hist, _a_as_of(last_day), "同花顺金融数据 API")
+
 
 # 美股核心指数
 US_INDEX_TARGETS = {
@@ -553,12 +684,21 @@ def get_a_market():
     避免单个快照源 + 每只一条日线的请求量把运行时间拉长。
     """
     quotes = {}
+    ths_rows = _hithink_index_quotes()
     frames = _load_index_frames()
-    if not frames:
+    if not frames and not ths_rows:
         print("[行情] 东财/新浪指数接口均不可用，改用 Yahoo 备用源")
 
     for idx, (name, em_sym, yf_sym, aliases) in enumerate(A_INDEX_TARGETS):
         code6 = re.sub(r"^(sh|sz|bj|hk)", "", em_sym)
+        # 同花顺官方接口优先（A 股主要指数），失败回落到下面的东财/新浪/Yahoo 链路
+        ths_code = HITHINK_INDEX_CODES.get(name)
+        if ths_code and name in ths_rows:
+            quote = _quote_from_hithink_index(name, yf_sym, ths_rows[name], ths_code, want_history=(idx < 6))
+            if quote:
+                quotes[name] = quote
+                continue
+            print(f"[行情] {name} 同花顺官方数值不合理，回退原有快照源")
         row, src = None, ""
         for label, df in frames:
             try:
@@ -831,8 +971,40 @@ def fetch_em_flash(limit=25):
     return items
 
 
+def _fetch_ths_flash_official(limit=30):
+    """同花顺金融数据 API 快讯（A 股栏目 tag_id=21103）"""
+    data = _hithink_get("/api/news/flash/list", {"tag_id": 21103, "seq": "0"})
+    if not data:
+        return []
+    items = []
+    for row in (data.get("items") or [])[:limit]:
+        title = (row.get("title") or "").strip()
+        summary = clean_html(row.get("summary") or "")
+        text = f"{title}｜{summary}" if title and summary and title not in summary else (title or summary)
+        if not text:
+            continue
+        ms = row.get("create_time_ms")
+        ts = ""
+        if isinstance(ms, (int, float)):
+            ts = _norm_ts(datetime.datetime.fromtimestamp(ms / 1000, BJ_TZ).strftime("%Y-%m-%d %H:%M"))
+        items.append({
+            "source": "同花顺",
+            "ts": ts,
+            "text": text,
+            "link": row.get("encoded_url") or "",
+        })
+    if items:
+        print(f"[同花顺API] 有效快讯 {len(items)} 条")
+    return items
+
+
 def fetch_ths_flash(limit=25):
-    """同花顺 7x24 快讯"""
+    """同花顺 7x24 快讯：优先走官方金融数据 API，失败或未配置 Key 时回退网页接口"""
+    if HITHINK_API_KEY:
+        official = _fetch_ths_flash_official(limit=limit)
+        if official:
+            return official
+        print("[同花顺] 官方 API 未返回有效快讯，回退网页接口")
     url = "https://news.10jqka.com.cn/tapp/news/push/stock/?page=1&tag=&track=website&pagesize=40"
     try:
         r = requests.get(url, headers=HEADERS, timeout=12)
@@ -912,6 +1084,58 @@ def fetch_cn_flash(limit=90):
     for item in merged:
         link = f" | 链接:{item['link']}" if item.get("link") else ""
         lines.append(f"[{item['source']} | {item['ts']}] {item['text'][:280]}{link}")
+    return "\n".join(lines)
+
+
+def fetch_hithink_sentiment():
+    """同花顺盘面情绪数据（涨停统计 + 热股榜），供收盘报复盘使用；无 Key 或失败返回空串"""
+    if not HITHINK_API_KEY:
+        return ""
+    stats = _hithink_get("/api/a-share/special-data/limit-up-statistics")
+    hot = _hithink_get("/api/a-share/special-data/hot-stock-list", {"period": "day", "limit": 10})
+    lines = []
+    if stats:
+        seal = _safe_float(stats.get("seal_rate"))
+        head = (
+            f"交易日 {stats.get('trade_date', '—')}：涨停 {stats.get('limit_up_stock_count', '—')} 家"
+            f"（触及涨停 {stats.get('touched_limit_up_stock_count', '—')} 家，"
+            f"炸板 {stats.get('open_stock_count', '—')} 家）"
+        )
+        if seal is not None:
+            head += f"，封板率 {seal * 100:.1f}%"
+        lines.append(head)
+        level_names = {"one": "1板", "two": "2板", "three": "3板", "four": "4板", "five_plus": "5板及以上"}
+        boards = stats.get("page_boards") or []
+        if boards:
+            seg = []
+            for b in boards:
+                promo = _safe_float(b.get("promotion_rate"))
+                txt = f"{level_names.get(b.get('board_level'), b.get('board_level'))} {b.get('stock_count', '—')} 家"
+                if promo is not None:
+                    txt += f"（晋级率 {promo * 100:.0f}%）"
+                seg.append(txt)
+            lines.append("连板分布：" + "；".join(seg))
+        exact = stats.get("exact_boards") or []
+        if exact:
+            lines.append(
+                "精确连板家数：" + "、".join(f"{b.get('board_num')}板 {b.get('stock_count')} 家" for b in exact)
+            )
+    if hot:
+        hot_items = (hot.get("item") or [])[:10]
+        if hot_items:
+            seg = []
+            for r in hot_items:
+                chg = r.get("rank_change")
+                if isinstance(chg, (int, float)):
+                    chg_txt = f" 排名↑{int(chg)}" if chg > 0 else (f" 排名↓{int(abs(chg))}" if chg < 0 else "")
+                else:
+                    chg_txt = ""
+                seg.append(f"{r.get('rank')}.{r.get('name')}({r.get('thscode')}) 热度{r.get('heat')}{chg_txt}")
+            lines.append("同花顺热股榜 Top10：" + "；".join(seg))
+    if not lines:
+        print("[同花顺API] 盘面情绪数据未取到，本次简报不含该段")
+        return ""
+    print(f"[同花顺API] 盘面情绪数据就绪（{'含涨停统计' if stats else '无涨停统计'}，{'含热股榜' if hot else '无热股榜'}）")
     return "\n".join(lines)
 
 
@@ -1078,7 +1302,7 @@ def _fallback_llm_data(edition):
     }
 
 
-def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_raw=""):
+def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_raw="", market_sentiment_raw=""):
     """按早报/收盘报/晚报差异化定位，调用大模型去重、精译与重磅评级。
 
     主线路（`LLM_*`）整轮重试仍失败时自动切备用线路（`LLM_FALLBACK_*`），
@@ -1092,7 +1316,7 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
             "白天国内部委政策/产业突发催化，以及亚太市场与欧盘早段动态。请把 A 股与国内产业内容做深做实，"
             "海外部分优先提炼今天白天新增的增量消息，避免重复早上 8:30 已报过的隔夜旧闻。"
         )
-        overview_guide = "150-200字的A股收盘全景复盘。梳理今天国内市场核心强弱、成交与板块轮动逻辑、白天重磅政策或产业催化，以及晚间欧美市场前瞻看点。"
+        overview_guide = "150-200字的A股收盘全景复盘。梳理今天国内市场核心强弱、成交与板块轮动逻辑、白天重磅政策或产业催化，以及晚间欧美市场前瞻看点；若下方提供了同花顺盘面情绪数据，请用一两句概括涨停家数、封板率与连板高度。"
         count_req = "cn_a_news 精选 6 条最具价值的国内A股/政策/产业新闻；us_global_news 精选 4 条今天白天新增的全球/美股盘前动态；general_news 精选 4 条高价值国际时政或前沿科技新闻。"
         brief_type = "收盘报"
     elif edition == "pm":
@@ -1172,6 +1396,7 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
 严格要求：
 1. 这是每日{brief_type}：{count_req} 每个列表内按 score 从高到低排列。
 2. 严禁编造数据或链接，所有事实必须来自下方原始素材。
+3. 若下方提供了【同花顺盘面情绪数据】，可在 overview 中引用其涨停家数/封板率/连板结构/热股方向，但数值必须与原文一致；未提供或标注无数据时不要编造。
 
 【官方一手公告（美联储 / SEC / 欧洲央行，最高权威，优先采用）】：
 {official_raw if official_raw else "（本时段无新公告）"}
@@ -1181,6 +1406,9 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
 
 【国内 7x24 快讯（财联社 / 新浪财经 / 东方财富 / 同花顺 多源去重混排）】：
 {cn_fin_raw if cn_fin_raw else "（暂无数据）"}
+
+【同花顺盘面情绪数据（涨停统计 / 热股榜，获取时点快照）】：
+{market_sentiment_raw if market_sentiment_raw else "（本时段无数据）"}
 
 【国际时政与前沿科技信源】：
 {general_raw if general_raw else "（暂无数据）"}
@@ -2348,9 +2576,10 @@ def run_generate(edition_arg="auto"):
     global_fin_raw = fetch_rss_within_hours(GLOBAL_FINANCE_RSS, hours=meta["rss_hours"], max_per_feed=5)
     general_raw = fetch_rss_within_hours(GENERAL_NEWS_RSS, hours=meta["rss_hours"], max_per_feed=4)
     cn_fin_raw = fetch_cn_flash(limit=90)
+    sentiment_raw = fetch_hithink_sentiment() if edition == "close" else ""
 
     print("3/3 正在调用大模型评级排序并渲染网页...")
-    llm_data = analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_raw)
+    llm_data = analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_raw, sentiment_raw)
     edition_id = save_web_pages(now, edition, us_idx, tech_stocks, a_idx, macro_assets, llm_data)
 
     site_url = get_site_url()

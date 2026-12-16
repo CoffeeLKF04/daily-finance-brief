@@ -55,6 +55,8 @@ jobs:
           LLM_FALLBACK_API_KEY: ${{ secrets.LLM_FALLBACK_API_KEY }}
           LLM_FALLBACK_BASE_URL: ${{ secrets.LLM_FALLBACK_BASE_URL }}
           LLM_FALLBACK_MODEL: ${{ secrets.LLM_FALLBACK_MODEL }}
+          # 同花顺金融数据 API（可选）：配置后 A 股指数行情/走势、同花顺快讯与收盘盘面情绪走官方接口
+          HITHINK_FINANCE_API_KEY: ${{ secrets.HITHINK_FINANCE_API_KEY }}
         run: python daily_brief.py --generate --edition ${{ inputs.edition || 'auto' }}
 
       - name: 提交并发布到 GitHub Pages
