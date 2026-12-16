@@ -224,6 +224,16 @@ def esc(text):
     return html.escape(str(text or ""), quote=True)
 
 
+_OV_NUM_RE = re.compile(r"([+\-]?\d+(?:\.\d+)?(?:%|个百分点|个基点|bp|点|万亿|亿|万|美元|家|倍|元))")
+
+
+def enhance_overview(text):
+    """总览文本：先转义，再高亮数字/百分比/金额等关键量，提升扫描可读性"""
+    safe = esc(text)
+    safe = _OV_NUM_RE.sub(r'<b class="ovnum">\1</b>', safe)
+    return safe.replace("\n", "<br>")
+
+
 def safe_score(val):
     try:
         s = int(round(float(val)))
@@ -244,14 +254,14 @@ def archive_sort_key(entry_id):
 
 
 def format_archive_label(entry_id):
-    """压缩成 11-27 ☀️早报，保证手机端下拉框不被截断"""
+    """压缩成 11-27 早报 / 收盘 / 晚报，纯文本避免部分设备 emoji 显示成方框"""
     short = entry_id[5:10] if len(entry_id) >= 10 else entry_id
     if entry_id.endswith("-am"):
-        return f"{short} ☀️早报"
+        return f"{short} 早报"
     if entry_id.endswith("-close"):
-        return f"{short} 🌇收盘"
+        return f"{short} 收盘"
     if entry_id.endswith("-pm"):
-        return f"{short} 🌙晚报"
+        return f"{short} 晚报"
     return short
 
 
@@ -1751,11 +1761,10 @@ def _as_of_label(items):
     return raw[:6]
 
 
-def render_market_group_html(title, data, is_us=True, preview=4, card_idx=0):
+def render_market_group_html(title, data, is_us=True, preview=4, card_idx=0, badge="", badge_cls=""):
     """行情组卡：可整组折叠；默认只露前 preview 行，其余收进「展开其余 N 项」。
 
-    标的变多后（A股/港股 11、美股指数 7、重点个股 12、大宗 10）如果一次性铺开，
-    手机端会重新变成长页面。这里用两层折叠保住首屏密度，同时保留看全部的能力。
+    标题用 CSS 文字徽标（US/A股/环球/AI）替代国旗 emoji，避免安卓/Linux 显示成方框。
     """
     pos_cls, neg_cls = ("pos-green", "neg-red") if is_us else ("pos-red", "neg-green")
     stroke_map = {
@@ -1796,10 +1805,11 @@ def render_market_group_html(title, data, is_us=True, preview=4, card_idx=0):
             f'<div class="gmore-body">{"".join(rest_rows)}</div></details>'
         )
     tail = f'<div class="gend">{note_html}</div>' if note_html else ""
+    badge_html = f'<i class="gbadge {esc(badge_cls)}">{esc(badge)}</i>' if badge else ""
     return (
         f'<details class="gcard {"us" if is_us else "cn"}" open>'
         f'  <summary class="gcap">'
-        f'    <span class="gtitle">{esc(title)}</span>'
+        f'    <span class="gtitle">{badge_html}{esc(title)}</span>'
         f'    <span class="gmeta">{tally}<i class="gcaret"></i></span>'
         f'  </summary>'
         f'  <div class="grows">{"".join(head_rows)}{more}{tail}</div>'
@@ -1825,11 +1835,14 @@ def render_must_read_html(llm_data, edition):
         return ""
     chips = []
     for score, anchor, title in picks:
-        badge = "🔥" if score >= 5 else f"★{score}"
+        badge = "5★" if score >= 5 else f"★{score}"
         chips.append(
             f'<a class="chip" href="#{anchor}"><b>{badge}</b><span>{esc(title)}</span><i>›</i></a>'
         )
-    return f'<div class="chips-wrap"><div class="chips">{"".join(chips)}</div></div>'
+    return (
+        f'<div class="chips-wrap"><span class="chips-hint" aria-hidden="true">左右滑动查看 ›</span>'
+        f'<div class="chips">{"".join(chips)}</div></div>'
+    )
 
 
 def render_news_cards_html(items, section_prefix, with_impact=True):
@@ -1870,7 +1883,8 @@ def render_news_cards_html(items, section_prefix, with_impact=True):
             f'<span class="nidx">{i:02d}</span>'
             f'<span class="ntitle">{title}</span>'
             f'<span class="nside"><span class="nstars">{"★" * score}</span>'
-            f'<span class="nsent {sent_cls}">{sent_mark}</span></span>'
+            f'<span class="nsent {sent_cls}">{sent_mark}</span>'
+            f'<span class="nchev" aria-hidden="true">›</span></span>'
             f'</summary>'
             f'<div class="nbody">'
             f'<div class="ntag"><span class="ntag-cat">{esc(item.get("tag", "要闻"))}</span><span class="ntag-src">{esc(item.get("source", ""))}</span></div>'
@@ -1916,9 +1930,9 @@ def render_news_sections_html(us_news, cn_news, gen_news, edition):
     }.get(edition, "A 股与国内宏观")
 
     blocks = [
-        ("us", "美股", f"🇺🇸 {us_title}", us_news, True),
-        ("cn", "A股", f"🇨🇳 {cn_title}", cn_news, True),
-        ("gen", "国际", "🌐 国际时政与前沿科技", gen_news, False),
+        ("us", "美股", us_title, us_news, True),
+        ("cn", "A股", cn_title, cn_news, True),
+        ("gen", "国际", "国际时政与前沿科技", gen_news, False),
     ]
     if edition == "close":
         blocks = [blocks[1], blocks[0], blocks[2]]
@@ -1928,15 +1942,16 @@ def render_news_sections_html(us_news, cn_news, gen_news, edition):
         on = " on" if idx == 0 else ""
         sel = "true" if idx == 0 else "false"
         tabs.append(
-            f'<button class="tab{on}" type="button" data-tab="{key}" role="tab" aria-selected="{sel}">'
+            f'<button class="tab{on}" type="button" data-tab="{key}" role="tab" aria-selected="{sel}" aria-controls="panel-{key}">'
             f'{short}<em>{len(items)}</em></button>'
         )
         # 首条重磅默认已展开，其余可通过面板右上角「全部展开/收起」一键切换
         toggle_btn = '<button class="ptoggle" type="button" data-expanded="0">展开全部</button>' if items else ""
         panels.append(
-            f'<section class="panel{on}" data-panel="{key}" role="tabpanel">'
-            f'<div class="phead"><span>{esc(title)}</span>{toggle_btn}</div>'
+            f'<section class="panel{on}" id="panel-{key}" data-panel="{key}" role="tabpanel" aria-label="{esc(title)}">'
+            f'<div class="phead"><span class="ptitle">{esc(title)}</span>{toggle_btn}</div>'
             f'{render_news_cards_html(items, key, with_impact=with_impact)}'
+            f'<div class="noresult" hidden>当前筛选下暂无符合的新闻</div>'
             f'</section>'
         )
     return "".join(tabs), "\n".join(panels)
@@ -1950,6 +1965,12 @@ HTML_TEMPLATE = """
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#080b13" />
 <title>__FULL_NAME__ · __DATE_STR__</title>
+<meta name="description" content="__META_DESC__" />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="__OG_TITLE__" />
+<meta property="og:description" content="__META_DESC__" />
+<meta property="og:url" content="__OG_URL__" />
+<link rel="canonical" href="__OG_URL__" />
 <script>
   (function () {
     try {
@@ -1969,8 +1990,8 @@ HTML_TEMPLATE = """
     --border: rgba(148, 163, 184, 0.12);
     --border-strong: rgba(148, 163, 184, 0.2);
     --text: #eef2f8;
-    --text2: #a3b0c2;
-    --text3: #6b7a8f;
+    --text2: #a8b6c9;
+    --text3: #8394aa;
     --accent: #38bdf8;
     --accent-soft: rgba(56, 189, 248, 0.12);
     --edition-bg: rgba(56, 189, 248, 0.15);
@@ -2001,7 +2022,7 @@ HTML_TEMPLATE = """
     --border-strong: rgba(15, 23, 42, 0.16);
     --text: #0d1626;
     --text2: #47546a;
-    --text3: #77869b;
+    --text3: #64748b;
     --accent: #0284c7;
     --accent-soft: rgba(2, 132, 199, 0.09);
     --edition-bg: rgba(2, 132, 199, 0.11);
@@ -2059,24 +2080,24 @@ HTML_TEMPLATE = """
     background: var(--accent); flex: 0 0 auto;
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
   }
-  .hdate { font-family: var(--mono); font-size: 11.5px; color: var(--text2); white-space: nowrap; letter-spacing: -0.01em; }
+  .hdate { font-family: var(--mono); font-size: 12px; color: var(--text2); white-space: nowrap; letter-spacing: -0.01em; }
   .epill {
-    font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px;
     background: var(--edition-bg); color: var(--edition-color);
     white-space: nowrap; letter-spacing: 0.02em;
   }
   .hr { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
   select.arch {
-    max-width: 112px; height: 30px;
+    max-width: 116px; height: 36px;
     background: var(--bg-card); color: var(--text2);
-    border: 1px solid var(--border); border-radius: 8px;
-    font-size: 11px; padding: 0 4px; font-family: inherit;
+    border: 1px solid var(--border); border-radius: 9px;
+    font-size: 11.5px; padding: 0 5px; font-family: inherit;
     cursor: pointer;
   }
   button.icon {
-    width: 30px; height: 30px; border-radius: 8px; cursor: pointer;
+    width: 36px; height: 36px; border-radius: 9px; cursor: pointer;
     background: var(--bg-card); color: var(--text2);
-    border: 1px solid var(--border); font-size: 13px; line-height: 1;
+    border: 1px solid var(--border); font-size: 15px; line-height: 1;
     display: inline-flex; align-items: center; justify-content: center;
     transition: border-color 0.15s ease, transform 0.12s ease;
   }
@@ -2084,10 +2105,10 @@ HTML_TEMPLATE = """
   button.icon:active { border-color: var(--accent); transform: scale(0.95); }
 
   /* ---------- 头版 ---------- */
-  .hero { padding: 16px 0 12px; }
+  .hero { padding: 16px 0 10px; }
   .kicker {
     display: flex; align-items: center; gap: 7px;
-    font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700;
     letter-spacing: 0.16em; color: var(--text3); text-transform: uppercase;
     margin-bottom: 8px;
   }
@@ -2102,10 +2123,10 @@ HTML_TEMPLATE = """
   }
   .hmeta {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-    font-family: var(--mono); font-size: 10.5px; color: var(--text3);
+    font-family: var(--mono); font-size: 11px; color: var(--text3);
   }
   .mood {
-    font-family: inherit; font-size: 10.5px; font-weight: 800;
+    font-family: inherit; font-size: 11px; font-weight: 800;
     padding: 2.5px 9px; border-radius: 999px; letter-spacing: 0.01em;
   }
   .mood-bullish { background: color-mix(in srgb, var(--up-red) 14%, transparent); color: var(--up-red); }
@@ -2130,11 +2151,25 @@ HTML_TEMPLATE = """
   .gcard > summary.gcap {
     display: flex; align-items: center; justify-content: space-between; gap: 5px;
     padding: 8px 10px 6px; cursor: pointer; list-style: none;
-    font-size: 10.5px; font-weight: 800; color: var(--text2);
+    font-size: 11px; font-weight: 800; color: var(--text2);
     letter-spacing: 0.02em; user-select: none;
   }
   .gcard > summary.gcap::-webkit-details-marker { display: none; }
-  .gtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gtitle { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gbadge {
+    flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+    font-style: normal; font-family: var(--mono); font-size: 8.5px; font-weight: 800;
+    line-height: 1; padding: 2.5px 4.5px; border-radius: 4px; letter-spacing: 0.02em;
+    background: var(--bg-subtle); color: var(--text2); border: 1px solid var(--border);
+  }
+  .gbadge.us { color: #7dd3fc; background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.22); }
+  .gbadge.cn { color: #fda4af; background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.22); }
+  .gbadge.gl { color: #fcd34d; background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.22); }
+  .gbadge.ai { color: #c4b5fd; background: rgba(139, 92, 246, 0.14); border-color: rgba(139, 92, 246, 0.24); }
+  [data-theme="light"] .gbadge.us { color: #0369a1; background: rgba(2, 132, 199, 0.09); border-color: rgba(2, 132, 199, 0.18); }
+  [data-theme="light"] .gbadge.cn { color: #be123c; background: rgba(220, 38, 38, 0.08); border-color: rgba(220, 38, 38, 0.16); }
+  [data-theme="light"] .gbadge.gl { color: #92400e; background: rgba(180, 83, 9, 0.09); border-color: rgba(180, 83, 9, 0.18); }
+  [data-theme="light"] .gbadge.ai { color: #5b21b6; background: rgba(79, 70, 229, 0.09); border-color: rgba(79, 70, 229, 0.18); }
   .gmeta { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
   .gtally { display: flex; gap: 3.5px; font-family: var(--mono); font-size: 9px; font-weight: 700; }
   .gtally .tu { font-weight: 700; }
@@ -2168,17 +2203,17 @@ HTML_TEMPLATE = """
   }
   .mname {
     display: flex; flex-direction: column; min-width: 0; flex: 1;
-    font-size: 11.5px; font-weight: 600; line-height: 1.24; letter-spacing: -0.01em;
+    font-size: 12px; font-weight: 600; line-height: 1.28; letter-spacing: -0.01em;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .mname em {
-    font-style: normal; font-family: var(--mono); font-size: 10px;
+    font-style: normal; font-family: var(--mono); font-size: 10.5px;
     color: var(--text3); font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
   }
   .mpct {
     position: relative; z-index: 1; flex: 0 0 auto;
-    min-width: 52px; text-align: right;
-    font-family: var(--mono); font-size: 10.5px; font-weight: 800;
+    min-width: 54px; text-align: right;
+    font-family: var(--mono); font-size: 11px; font-weight: 800;
     font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
     padding: 1.5px 5px; border-radius: 5px;
     background: var(--bg-subtle);
@@ -2193,7 +2228,7 @@ HTML_TEMPLATE = """
   .gmore > summary {
     list-style: none; cursor: pointer; user-select: none;
     display: flex; align-items: center; gap: 4px;
-    padding: 5px 0 1px; font-size: 9.5px; font-weight: 600; color: var(--text3);
+    padding: 6px 0 3px; font-size: 10.5px; font-weight: 600; color: var(--text3);
   }
   .gmore > summary::-webkit-details-marker { display: none; }
   .gmore > summary::after {
@@ -2203,28 +2238,32 @@ HTML_TEMPLATE = """
   .gmore[open] > summary { color: var(--accent); }
   .gmore-body .mrow:first-child { border-top: 1px solid var(--border); margin-top: 3px; }
   .gend { padding-top: 5px; text-align: right; }
-  .gend .gtime { font-size: 8.5px; letter-spacing: 0.02em; }
+  .gend .gtime { font-size: 9.5px; letter-spacing: 0.02em; }
 
   /* ---------- 必读 chips ---------- */
   .chips-wrap { position: relative; margin-bottom: 12px; }
+  .chips-hint {
+    display: block; text-align: right; font-size: 10px; color: var(--text3);
+    margin-bottom: 4px; letter-spacing: 0.02em;
+  }
   .chips-wrap::after {
-    content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 22px;
+    content: ""; position: absolute; top: 16px; right: 0; bottom: 0; width: 24px;
     pointer-events: none;
     background: linear-gradient(90deg, transparent, var(--bg));
   }
   .chips {
     display: flex; gap: 6px; overflow-x: auto;
-    padding: 1px 22px 1px 2px; scrollbar-width: none;
+    padding: 1px 24px 3px 1px; scrollbar-width: none;
     scroll-snap-type: x proximity;
   }
   .chips::-webkit-scrollbar { display: none; }
   .chip {
     flex: 0 0 auto; max-width: 76vw; scroll-snap-align: start;
     display: flex; align-items: center; gap: 6px;
-    padding: 7px 10px; border-radius: 10px;
+    padding: 8px 11px; border-radius: 10px;
     background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--bg-card);
     border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
-    color: var(--text); text-decoration: none; font-size: 12px; line-height: 1.4;
+    color: var(--text); text-decoration: none; font-size: 12.5px; line-height: 1.42;
     transition: border-color 0.15s ease, transform 0.12s ease;
   }
   .chip:hover { border-color: var(--accent); }
@@ -2253,13 +2292,20 @@ HTML_TEMPLATE = """
   details.ov > summary {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     cursor: pointer; list-style: none;
-    font-size: 10.5px; font-weight: 800; color: var(--accent); letter-spacing: 0.03em;
+    font-size: 11.5px; font-weight: 800; color: var(--accent); letter-spacing: 0.03em;
   }
   details.ov > summary::-webkit-details-marker { display: none; }
-  .ovh { font-weight: 500; color: var(--text3); font-size: 9.5px; letter-spacing: 0; }
-  .ovh::after { content: "展开"; }
-  .ov[open] .ovh::after { content: "收起"; }
-  .ovtext { font-size: 12.5px; line-height: 1.78; color: var(--text); margin-top: 8px; letter-spacing: 0.005em; }
+  .aitag {
+    display: inline-flex; align-items: center; margin-right: 5px;
+    font-style: normal; font-family: var(--mono); font-size: 9px; font-weight: 800;
+    padding: 1.5px 4.5px; border-radius: 4px; vertical-align: 1px;
+    color: var(--accent); background: var(--accent-soft); letter-spacing: 0.03em;
+  }
+  .ovh { font-weight: 500; color: var(--text3); font-size: 10.5px; letter-spacing: 0; }
+  .ovh::after { content: "收起"; }
+  .ov:not([open]) .ovh::after { content: "展开"; }
+  .ovtext { font-size: 13px; line-height: 1.82; color: var(--text); margin-top: 8px; letter-spacing: 0.003em; }
+  .ovtext .ovnum { color: var(--accent); font-weight: 700; font-family: var(--mono); font-size: 0.95em; }
   .ov:not([open]) .ovtext { display: none; }
 
   /* ---------- Tab ---------- */
@@ -2303,16 +2349,33 @@ HTML_TEMPLATE = """
   }
   .phead {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    font-size: 10.5px; font-weight: 700; color: var(--text3);
-    padding: 11px 2px 5px; letter-spacing: 0.02em;
+    font-size: 11px; font-weight: 700; color: var(--text3);
+    padding: 9px 2px 7px; letter-spacing: 0.02em;
   }
+  .ptitle { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   .ptoggle {
     background: transparent; border: 1px solid var(--border); color: var(--text3);
-    font-family: inherit; font-size: 10px; font-weight: 600;
-    padding: 2px 8px; border-radius: 999px; cursor: pointer;
+    font-family: inherit; font-size: 11px; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px; cursor: pointer;
     transition: border-color 0.15s ease, color 0.15s ease;
   }
   .ptoggle:hover, .ptoggle:active { border-color: var(--accent); color: var(--accent); }
+  .filters {
+    display: flex; align-items: center; gap: 6px; overflow-x: auto;
+    padding: 9px 2px 3px; scrollbar-width: none;
+  }
+  .filters::-webkit-scrollbar { display: none; }
+  .fchip {
+    flex: 0 0 auto; border: 1px solid var(--border); background: var(--bg-card);
+    color: var(--text2); font-family: inherit; font-size: 11px; font-weight: 700;
+    padding: 5px 10px; border-radius: 999px; cursor: pointer; line-height: 1.2;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+  .fchip:active { transform: scale(0.97); }
+  .fchip.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-soft); }
+  .fcount { margin-left: auto; flex: 0 0 auto; font-family: var(--mono); font-size: 10px; color: var(--text3); }
+  .nitem[hidden] { display: none !important; }
+  .noresult { padding: 22px 8px; text-align: center; font-size: 12px; color: var(--text3); }
   .nitem { border-bottom: 1px solid var(--border); transition: background-color 0.25s ease; }
   .nitem.flash { background: var(--accent-soft); border-radius: 8px; }
   .nitem > summary {
@@ -2323,8 +2386,8 @@ HTML_TEMPLATE = """
   .nitem > summary::-webkit-details-marker { display: none; }
   .nitem > summary:active { opacity: 0.7; }
   .nidx {
-    font-family: var(--mono); font-size: 9px; font-weight: 700; color: var(--text3);
-    text-align: center; line-height: 16px; height: 16px; margin-top: 2px;
+    font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--text3);
+    text-align: center; line-height: 18px; height: 18px; margin-top: 2px;
     border-radius: 5px; background: var(--bg-subtle);
     font-variant-numeric: tabular-nums;
   }
@@ -2335,19 +2398,24 @@ HTML_TEMPLATE = """
   }
   .nitem[open] .ntitle { color: var(--accent); }
   .nside { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; padding-top: 3px; }
-  .nstars { font-size: 8px; letter-spacing: -0.4px; color: var(--amber); opacity: 0.9; }
-  .nsent { font-size: 9.5px; font-weight: 800; line-height: 1; }
+  .nstars { font-size: 8.5px; letter-spacing: -0.4px; color: var(--amber); opacity: 0.9; }
+  .nsent { font-size: 10px; font-weight: 800; line-height: 1; }
+  .nchev {
+    font-family: var(--mono); font-size: 15px; line-height: 1; color: var(--text3);
+    transition: transform 0.2s ease, color 0.2s ease; transform: rotate(90deg);
+  }
+  .nitem[open] .nchev { transform: rotate(-90deg); color: var(--accent); }
   .bull { color: var(--up-red); }
   .bear { color: var(--up-green); }
   .neu { color: var(--text3); }
   .nbody { padding: 0 2px 13px 30px; animation: fadeUp 0.24s ease both; }
   .ntag { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 7px; }
   .ntag span {
-    font-size: 9.5px; font-weight: 600; padding: 1.5px 7px; border-radius: 5px;
+    font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 5px;
     background: var(--bg-subtle); color: var(--text2); letter-spacing: 0.01em;
   }
   .ntag .ntag-cat { background: var(--accent-soft); color: var(--accent); }
-  .nfact { font-size: 12.5px; line-height: 1.76; color: var(--text2); margin-bottom: 8px; }
+  .nfact { font-size: 12.5px; line-height: 1.78; color: var(--text2); margin-bottom: 8px; }
   .nimpact {
     font-size: 12px; line-height: 1.68; color: var(--text);
     background: var(--bg-subtle); border-left: 2px solid var(--accent);
@@ -2380,11 +2448,15 @@ HTML_TEMPLATE = """
   footer {
     margin-top: 20px; padding: 14px 0 8px;
     border-top: 1px solid var(--border);
-    text-align: center; font-size: 10px; line-height: 1.9; color: var(--text3);
+    text-align: center; font-size: 10.5px; line-height: 1.95; color: var(--text3);
   }
   footer b { color: var(--text2); font-weight: 600; }
 
+  @media (max-width: 360px) {
+    .mkt { grid-template-columns: 1fr; }
+  }
   @media (min-width: 700px) {
+    .wrap { max-width: 760px; }
     .hero h1 { font-size: 25px; }
     .mkt { gap: 10px; }
     .mrow { padding: 5px 0; }
@@ -2412,7 +2484,7 @@ HTML_TEMPLATE = """
     </div>
     <div class="hr">
       __ARCHIVE_SELECT__
-      <button class="icon" id="tg" type="button" aria-label="切换深浅主题">☀️</button>
+      <button class="icon" id="tg" type="button" aria-label="切换深浅主题">☀</button>
     </div>
   </div>
 </header>
@@ -2427,21 +2499,29 @@ HTML_TEMPLATE = """
     </div>
   </section>
 
-  <section class="mkt">__MARKET_TILES__</section>
   __MUST_READ__
 
   <details class="ov" open>
-    <summary><span>🧭 __OVERVIEW_TITLE__</span><span class="ovh"></span></summary>
+    <summary><span><i class="aitag">AI</i>__OVERVIEW_TITLE__</span><span class="ovh"></span></summary>
     <div class="ovtext">__OVERVIEW__</div>
   </details>
 
+  <section class="mkt" aria-label="跨市场行情">__MARKET_TILES__</section>
+
   <div class="tabs" role="tablist">__TABS__</div>
+  <div class="filters" id="newsFilters" role="group" aria-label="新闻筛选">
+    <button class="fchip on" type="button" data-filter="all">全部</button>
+    <button class="fchip" type="button" data-filter="hot">5 分精选</button>
+    <button class="fchip" type="button" data-filter="bull">利好</button>
+    <button class="fchip" type="button" data-filter="bear">利空</button>
+    <span class="fcount" id="filterCount"></span>
+  </div>
   __PANELS__
 
   <footer>
     <div>官方一手 · <b>美联储 / SEC / 欧洲央行</b></div>
-    <div><b>彭博 · FT · 路透 · WSJ · MarketWatch · CNBC · Investing · 日经亚洲 · 南华早报</b></div>
-    <div>国内快讯 · <b>财联社 · 新浪财经 · 东方财富 · 同花顺</b></div>
+    <div><b>彭博 · FT · 路透 · WSJ · MarketWatch · CNBC · BBC · 纽约时报 · Investing · 日经亚洲 · 南华早报</b></div>
+    <div>国内快讯 · <b>财联社 · 新浪财经 · 东方财富 · 同花顺 · 金十</b></div>
     <div style="margin-top:5px">行情 __DATA_NOTE__ · 早 08:28 / 收 15:28 / 晚 21:58</div>
   </footer>
 </main>
@@ -2455,7 +2535,7 @@ HTML_TEMPLATE = """
     var metaTheme = document.querySelector('meta[name="theme-color"]');
     function apply(t) {
       root.setAttribute("data-theme", t);
-      tg.textContent = t === "dark" ? "☀️" : "🌙";
+      tg.textContent = t === "dark" ? "☀" : "☾";
       if (metaTheme) metaTheme.setAttribute("content", t === "dark" ? "#080b13" : "#f4f6fa");
     }
     apply(root.getAttribute("data-theme") || "dark");
@@ -2481,6 +2561,28 @@ HTML_TEMPLATE = """
 
     var tabs = [].slice.call(document.querySelectorAll(".tab"));
     var panels = [].slice.call(document.querySelectorAll(".panel"));
+    var chips = [].slice.call(document.querySelectorAll(".fchip"));
+    var filterCount = document.getElementById("filterCount");
+    var currentFilter = "all";
+
+    function applyFilter() {
+      var active = document.querySelector(".panel.on");
+      if (!active) return;
+      var shown = 0;
+      active.querySelectorAll(".nitem").forEach(function (d) {
+        var score = parseInt(d.dataset.score || "0", 10);
+        var sent = d.dataset.sentiment || "";
+        var ok = currentFilter === "all" ||
+          (currentFilter === "hot" && score >= 5) ||
+          (currentFilter === "bull" && sent === "bull") ||
+          (currentFilter === "bear" && sent === "bear");
+        d.hidden = !ok;
+        if (ok) shown += 1;
+      });
+      var empty = active.querySelector(".noresult");
+      if (empty) empty.hidden = shown > 0;
+      if (filterCount) filterCount.textContent = "显示 " + shown + " 条";
+    }
     function pick(key) {
       tabs.forEach(function (t) {
         var on = t.dataset.tab === key;
@@ -2488,10 +2590,19 @@ HTML_TEMPLATE = """
         t.setAttribute("aria-selected", on ? "true" : "false");
       });
       panels.forEach(function (p) { p.classList.toggle("on", p.dataset.panel === key); });
+      applyFilter();
     }
     tabs.forEach(function (t) {
       t.addEventListener("click", function () { pick(t.dataset.tab); });
     });
+    chips.forEach(function (c) {
+      c.addEventListener("click", function () {
+        chips.forEach(function (x) { x.classList.toggle("on", x === c); });
+        currentFilter = c.dataset.filter || "all";
+        applyFilter();
+      });
+    });
+    applyFilter();
 
     // 面板右上角「展开全部 / 收起全部」
     document.querySelectorAll(".ptoggle").forEach(function (btn) {
@@ -2516,7 +2627,14 @@ HTML_TEMPLATE = """
       try { el = document.querySelector(hash); } catch (e) { return; }
       if (!el) return;
       var panel = el.closest(".panel");
-      if (panel) pick(panel.dataset.panel);
+      if (panel) {
+        // 跳转前先恢复「全部」，避免目标被筛选隐藏
+        if (currentFilter !== "all") {
+          currentFilter = "all";
+          chips.forEach(function (x) { x.classList.toggle("on", x.dataset.filter === "all"); });
+        }
+        pick(panel.dataset.panel);
+      }
       if (el.tagName === "DETAILS") el.setAttribute("open", "");
       el.scrollIntoView({ block: "center" });
       el.classList.remove("flash");
@@ -2542,11 +2660,11 @@ def render_page_html(now, edition, us_idx, tech_stocks, a_idx, macro_assets, llm
 
     mood = llm_data.get("mood", "neutral")
     mood_map = {
-        "bullish": ("mood-bullish", "🔥 风险偏好回升"),
-        "bearish": ("mood-bearish", "❄️ 市场情绪偏谨慎"),
-        "neutral": ("mood-neutral", "⚖️ 震荡分化格局"),
+        "bullish": ("mood-bullish", "风险偏好回升"),
+        "bearish": ("mood-bearish", "市场情绪偏谨慎"),
+        "neutral": ("mood-neutral", "震荡分化格局"),
     }
-    mood_cls, mood_label = mood_map.get(mood, ("mood-neutral", f"📊 每日{meta['name']}"))
+    mood_cls, mood_label = mood_map.get(mood, ("mood-neutral", f"每日{meta['name']}"))
 
     us_news = llm_data.get("us_global_news", [])
     cn_news = llm_data.get("cn_a_news", [])
@@ -2554,35 +2672,35 @@ def render_page_html(now, edition, us_idx, tech_stocks, a_idx, macro_assets, llm
 
     if edition == "close":
         groups = [
-            ("🇨🇳 A股/港股", a_idx, False, 4),
-            ("🌍 大宗外汇", macro_assets, True, 4),
-            ("🇺🇸 美股指数", us_idx, True, 4),
-            ("🚀 科技龙头", tech_stocks, True, 4),
+            ("CN", "cn", "A股/港股", a_idx, False, 4),
+            ("环球", "gl", "大宗外汇", macro_assets, True, 4),
+            ("US", "us", "美股指数", us_idx, True, 4),
+            ("AI", "ai", "科技龙头", tech_stocks, True, 4),
         ]
         overview_title = "A 股收盘全景复盘"
         kicker = "CLOSING BELL · 收盘复盘"
     elif edition == "pm":
         groups = [
-            ("🇺🇸 美股指数", us_idx, True, 4),
-            ("🚀 科技龙头", tech_stocks, True, 4),
-            ("🌍 大宗外汇", macro_assets, True, 4),
-            ("🇨🇳 A股/港股", a_idx, False, 4),
+            ("US", "us", "美股指数", us_idx, True, 4),
+            ("AI", "ai", "科技龙头", tech_stocks, True, 4),
+            ("环球", "gl", "大宗外汇", macro_assets, True, 4),
+            ("CN", "cn", "A股/港股", a_idx, False, 4),
         ]
         overview_title = "晚间美股前瞻与跨市场总览"
         kicker = "EVENING BRIEF · 晚报前瞻"
     else:
         groups = [
-            ("🇺🇸 美股指数", us_idx, True, 4),
-            ("🚀 科技龙头", tech_stocks, True, 4),
-            ("🇨🇳 A股/港股", a_idx, False, 4),
-            ("🌍 大宗外汇", macro_assets, True, 4),
+            ("US", "us", "美股指数", us_idx, True, 4),
+            ("AI", "ai", "科技龙头", tech_stocks, True, 4),
+            ("CN", "cn", "A股/港股", a_idx, False, 4),
+            ("环球", "gl", "大宗外汇", macro_assets, True, 4),
         ]
         overview_title = "今日早报主编全景总览"
         kicker = "MORNING BRIEF · 早报总览"
 
     market_tiles = "".join(
-        render_market_group_html(title, data, is_us=is_us, preview=preview, card_idx=i)
-        for i, (title, data, is_us, preview) in enumerate(groups)
+        render_market_group_html(title, data, is_us=is_us, preview=preview, card_idx=i, badge=badge, badge_cls=badge_cls)
+        for i, (badge, badge_cls, title, data, is_us, preview) in enumerate(groups)
     )
     tabs_html, panels_html = render_news_sections_html(us_news, cn_news, gen_news, edition)
 
@@ -2595,10 +2713,12 @@ def render_page_html(now, edition, us_idx, tech_stocks, a_idx, macro_assets, llm
     })
     data_note = " / ".join(sources) if sources else "多源交叉校验"
 
+    site_url = get_site_url()
+    meta_desc = f"{llm_data.get('mood_headline', '')} · {(llm_data.get('overview') or '')[:90]}".strip(" ·")
     replacements = {
         "__EDITION_CODE__": edition,
         "__FULL_NAME__": esc(meta["full_name"]),
-        "__EDITION_BADGE_SHORT__": esc(f"{meta['icon']}{meta['name']}"),
+        "__EDITION_BADGE_SHORT__": esc(meta["name"]),
         "__DATE_STR__": esc(date_str),
         "__DATE_SHORT__": esc(now.strftime("%m-%d")) + " " + esc(weekday),
         "__WEEKDAY__": esc(weekday),
@@ -2606,11 +2726,14 @@ def render_page_html(now, edition, us_idx, tech_stocks, a_idx, macro_assets, llm
         "__MOOD_CLASS__": mood_cls,
         "__MOOD_LABEL__": esc(mood_label),
         "__MOOD_HEADLINE__": esc(llm_data.get("mood_headline") or f"{date_full} {meta['full_name']}"),
+        "__META_DESC__": esc(meta_desc),
+        "__OG_TITLE__": esc(f"{meta['full_name']} · {date_str}"),
+        "__OG_URL__": esc(f"{site_url}archive/{edition_id}.html" if site_url else ""),
         "__ARCHIVE_SELECT__": build_archive_select_html(archive_ids, edition_id, is_archive=is_archive),
         "__MARKET_TILES__": market_tiles,
         "__MUST_READ__": render_must_read_html(llm_data, edition),
         "__OVERVIEW_TITLE__": esc(overview_title),
-        "__OVERVIEW__": esc(llm_data.get("overview", "")),
+        "__OVERVIEW__": enhance_overview(llm_data.get("overview", "")),
         "__TABS__": tabs_html,
         "__PANELS__": panels_html,
         "__DATA_NOTE__": esc(data_note),
@@ -2713,20 +2836,20 @@ def build_feishu_summary_card(now, edition, edition_id, us_idx, tech_stocks, a_i
     preview_md = "\n".join(preview_lines)
 
     if edition == "close":
-        row1_left = f"🇨🇳 **A 股今日收盘**\n{format_market_md(a_idx, is_us=False)}"
-        row1_right = f"🌍 **大宗与加密**\n{format_market_md(macro_assets, is_us=True)}"
-        row2_left = f"🇺🇸 **美股上日收盘**\n{format_market_md(us_idx, is_us=True)}"
-        row2_right = f"🚀 **焦点科技**\n{format_market_md(tech_stocks, is_us=True)}"
+        row1_left = f"**A 股今日收盘**\n{format_market_md(a_idx, is_us=False)}"
+        row1_right = f"**大宗与加密**\n{format_market_md(macro_assets, is_us=True)}"
+        row2_left = f"**美股上日收盘**\n{format_market_md(us_idx, is_us=True)}"
+        row2_right = f"**焦点科技**\n{format_market_md(tech_stocks, is_us=True)}"
     elif edition == "pm":
-        row1_left = f"🇺🇸 **美股指数**\n{format_market_md(us_idx, is_us=True)}"
-        row1_right = f"🚀 **焦点科技**\n{format_market_md(tech_stocks, is_us=True)}"
-        row2_left = f"🌍 **大宗与加密**\n{format_market_md(macro_assets, is_us=True)}"
-        row2_right = f"🇨🇳 **A 股今日收盘**\n{format_market_md(a_idx, is_us=False)}"
+        row1_left = f"**美股指数**\n{format_market_md(us_idx, is_us=True)}"
+        row1_right = f"**焦点科技**\n{format_market_md(tech_stocks, is_us=True)}"
+        row2_left = f"**大宗与加密**\n{format_market_md(macro_assets, is_us=True)}"
+        row2_right = f"**A 股今日收盘**\n{format_market_md(a_idx, is_us=False)}"
     else:
-        row1_left = f"🇺🇸 **隔夜美股**\n{format_market_md(us_idx, is_us=True)}"
-        row1_right = f"🚀 **焦点科技**\n{format_market_md(tech_stocks, is_us=True)}"
-        row2_left = f"🇨🇳 **A 股收盘**\n{format_market_md(a_idx, is_us=False)}"
-        row2_right = f"🌍 **大宗与加密**\n{format_market_md(macro_assets, is_us=True)}"
+        row1_left = f"**隔夜美股**\n{format_market_md(us_idx, is_us=True)}"
+        row1_right = f"**焦点科技**\n{format_market_md(tech_stocks, is_us=True)}"
+        row2_left = f"**A 股收盘**\n{format_market_md(a_idx, is_us=False)}"
+        row2_right = f"**大宗与加密**\n{format_market_md(macro_assets, is_us=True)}"
 
     elements = [
         {
