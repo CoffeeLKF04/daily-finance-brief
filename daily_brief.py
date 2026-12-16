@@ -110,9 +110,6 @@ GLOBAL_FINANCE_RSS = {
     "BBC商业": [
         "https://feeds.bbci.co.uk/news/business/rss.xml",
     ],
-    "卫报商业": [
-        "https://www.theguardian.com/business/rss",
-    ],
     "纽约时报商业": [
         "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
     ],
@@ -150,9 +147,6 @@ GENERAL_NEWS_RSS = {
     # 2026-12-16 扩充：海外国际/科技及时信源
     "BBC国际": [
         "https://feeds.bbci.co.uk/news/world/rss.xml",
-    ],
-    "卫报国际": [
-        "https://www.theguardian.com/world/rss",
     ],
     "路透科技": [
         "https://news.google.com/rss/search?q=site:reuters.com/technology+when:12h&hl=en-US&gl=US&ceid=US:en",
@@ -1187,32 +1181,6 @@ def fetch_cn_flash(limit=90, rss_hours=12):
     return "\n".join(_flash_lines(merged))
 
 
-def fetch_wallstreetcn_flash(limit=25):
-    """华尔街见闻全球实时快讯（中文，海外宏观与市场为主）"""
-    url = "https://api-one.wallstcn.com/apiv1/content/lives?channel=global-channel&client=pc&limit=30"
-    try:
-        r = requests.get(url, headers=HEADERS, timeout=10)
-        r.raise_for_status()
-        payload = r.json()
-        rows = ((payload.get("data") or {}).get("items")) or []
-    except Exception as e:
-        print(f"[华尔街见闻] 抓取失败: {type(e).__name__}: {str(e)[:60]}")
-        return []
-    items = []
-    for row in rows[:limit]:
-        text = clean_html(row.get("content_text") or row.get("content") or "")
-        if not text:
-            continue
-        items.append({
-            "source": "华尔街见闻",
-            "ts": _norm_ts(row.get("display_time")),
-            "text": text,
-            "link": row.get("uri") or "",
-        })
-    print(f"[华尔街见闻] 有效快讯 {len(items)} 条")
-    return items
-
-
 def fetch_jin10_flash(limit=25):
     """金十数据全球实时快讯（中文，宏观/央行/大宗/海外市场）"""
     url = "https://flash-api.jin10.com/get_flash_list?channel=-8200&vip=1"
@@ -1244,10 +1212,9 @@ def fetch_jin10_flash(limit=25):
 
 
 def fetch_global_flash(limit=40):
-    """海外全球实时快讯聚合：华尔街见闻 / 金十，补充中文即时海外消息"""
+    """全球实时快讯聚合（金十数据，中文即时海外消息），补充 RSS 的时效性"""
     collectors = (
-        ("华尔街见闻", lambda: fetch_wallstreetcn_flash(limit=25)),
-        ("金十", lambda: fetch_jin10_flash(limit=25)),
+        ("金十", lambda: fetch_jin10_flash(limit=40)),
     )
 
     def _run(pair):
@@ -1613,7 +1580,7 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
     prompt = f"""你是一位华尔街见闻与彭博风格的资深财经总编。当前北京时间：{now_str}。
 {role_focus}
 
-请基于以下信源（美联储/SEC/欧洲央行官方公告、彭博、金融时报、路透、WSJ、MarketWatch、CNBC、BBC、卫报、纽约时报、日经亚洲、南华早报、财联社、新浪财经、东方财富、同花顺、华尔街见闻、金十）合并去重同类事件，将英文报道精准翻译为专业中文，并按【重磅程度】严格评分排序。
+请基于以下信源（美联储/SEC/欧洲央行官方公告、彭博、金融时报、路透、WSJ、MarketWatch、CNBC、BBC、纽约时报、日经亚洲、南华早报、财联社、新浪财经、东方财富、同花顺、金十）合并去重同类事件，将英文报道精准翻译为专业中文，并按【重磅程度】严格评分排序。
 
 【信源权重规则（重要）】
 - 官方一手源（美联储、SEC、欧洲央行）的公告是所有媒体转述的源头，遇到同一事件的官方版本与媒体报道版本，以官方口径为准，并在 source 里标注为「美联储」等官方名称。
@@ -1678,7 +1645,7 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
 【全球与美股顶级财经信源】：
 {global_fin_raw if global_fin_raw else "（暂无数据）"}
 
-【全球实时快讯（华尔街见闻 / 金十数据，中文即时海外消息）】：
+【全球实时快讯（金十数据，中文即时海外消息）】：
 {global_flash_raw if global_flash_raw else "（暂无数据）"}
 
 【国内 7x24 快讯（财联社 / 新浪财经 / 东方财富 / 同花顺 多源去重混排）】：

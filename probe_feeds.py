@@ -26,8 +26,6 @@ RSS_CANDIDATES = {
     "CNBC财报": "https://www.cnbc.com/id/15839135/device/rss/rss.html",
     "BBC商业": "https://feeds.bbci.co.uk/news/business/rss.xml",
     "BBC国际": "https://feeds.bbci.co.uk/news/world/rss.xml",
-    "卫报商业": "https://www.theguardian.com/business/rss",
-    "卫报国际": "https://www.theguardian.com/world/rss",
     "纽约时报商业": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
     "YahooFinance": "https://finance.yahoo.com/news/rssindex",
     "CNBC经济": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258",
