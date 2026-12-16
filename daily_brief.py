@@ -74,6 +74,7 @@ GLOBAL_FINANCE_RSS = {
     ],
     "华尔街日报": [
         "https://feeds.a.dj.com/rss/RSSMarketsMain.xml",
+        "https://news.google.com/rss/search?q=site:wsj.com+when:12h&hl=en-US&gl=US&ceid=US:en",
     ],
     "道琼斯MarketWatch": [
         "https://feeds.content.dowjones.io/public/rss/mw_topstories",
@@ -94,7 +95,29 @@ GLOBAL_FINANCE_RSS = {
         "https://www.investing.com/rss/news_14.rss",
     ],
     "路透商业": [
-        "https://news.google.com/rss/search?q=site:reuters.com/business+when:1d&hl=en-US&gl=US&ceid=US:en",
+        "https://news.google.com/rss/search?q=site:reuters.com/business+when:12h&hl=en-US&gl=US&ceid=US:en",
+    ],
+    "路透市场": [
+        "https://news.google.com/rss/search?q=site:reuters.com/markets+when:12h&hl=en-US&gl=US&ceid=US:en",
+    ],
+    # 2026-12-16 扩充：补齐海外及时快讯源，提高英文媒体的更新频率与覆盖面
+    "CNBC美股": [
+        "https://www.cnbc.com/id/15837362/device/rss/rss.html",
+    ],
+    "CNBC财报": [
+        "https://www.cnbc.com/id/15839135/device/rss/rss.html",
+    ],
+    "BBC商业": [
+        "https://feeds.bbci.co.uk/news/business/rss.xml",
+    ],
+    "卫报商业": [
+        "https://www.theguardian.com/business/rss",
+    ],
+    "纽约时报商业": [
+        "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
+    ],
+    "谷歌新闻全球市场": [
+        "https://news.google.com/rss/search?q=(stock+market+OR+Wall+Street+OR+Federal+Reserve+OR+Treasury)+when:6h&hl=en-US&gl=US&ceid=US:en",
     ],
 }
 
@@ -123,6 +146,19 @@ GENERAL_NEWS_RSS = {
     ],
     "谷歌新闻中文财经": [
         "https://news.google.com/rss/search?q=when:1d+%E7%BB%8F%E6%B5%8E+OR+%E8%82%A1%E5%B8%82+OR+%E5%A4%AE%E8%A1%8C&hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+    ],
+    # 2026-12-16 扩充：海外国际/科技及时信源
+    "BBC国际": [
+        "https://feeds.bbci.co.uk/news/world/rss.xml",
+    ],
+    "卫报国际": [
+        "https://www.theguardian.com/world/rss",
+    ],
+    "路透科技": [
+        "https://news.google.com/rss/search?q=site:reuters.com/technology+when:12h&hl=en-US&gl=US&ceid=US:en",
+    ],
+    "谷歌新闻AI前沿": [
+        "https://news.google.com/rss/search?q=(AI+OR+OpenAI+OR+Nvidia+OR+semiconductor)+when:12h&hl=en-US&gl=US&ceid=US:en",
     ],
 }
 # ====================================================================
@@ -563,9 +599,10 @@ MACRO_TARGETS = {
 
 
 def _a_as_of(last_day=""):
-    """A 股行情时点：盘中标实时，休市用日线的真实交易日标注，避免标题重复出现「收盘」"""
+    """A 股行情时点：盘中标实时（剔除午休 11:30–13:00），休市用日线的真实交易日标注"""
     now = datetime.datetime.now(BJ_TZ)
-    trading = now.weekday() < 5 and (9, 25) <= (now.hour, now.minute) <= (15, 5)
+    hm = (now.hour, now.minute)
+    trading = now.weekday() < 5 and (((9, 30) <= hm <= (11, 30)) or ((13, 0) <= hm <= (15, 0)))
     if trading:
         return now.strftime("%m-%d %H:%M 实时")
     return f"{last_day} 收盘" if last_day else "收盘"
@@ -696,6 +733,21 @@ def get_a_market():
         if ths_code and name in ths_rows:
             quote = _quote_from_hithink_index(name, yf_sym, ths_rows[name], ths_code, want_history=(idx < 6))
             if quote:
+                # 保留与东财/新浪的双源校验：同花顺优先时也能发现单源异常
+                for label, df in frames:
+                    try:
+                        other = _match_index_row(df, aliases, code6)
+                    except Exception:
+                        other = None
+                    if other is None:
+                        continue
+                    p2 = _safe_float(other.get("涨跌幅"))
+                    if p2 is not None and abs(quote["pct"] - p2) > 0.3:
+                        print(
+                            f"[行情] {name} 两源涨跌幅不一致：同花顺 {quote['pct']:+.2f}% / "
+                            f"{label} {p2:+.2f}%，采用 同花顺"
+                        )
+                    break
                 quotes[name] = quote
                 continue
             print(f"[行情] {name} 同花顺官方数值不合理，回退原有快照源")
@@ -766,7 +818,7 @@ def fetch_rss_within_hours(rss_dict, hours=12, max_per_feed=7):
     """
     now_utc = datetime.datetime.now(datetime.timezone.utc)
 
-    def _fetch_one(pair):
+    def _fetch_one(pair, cutoff_ts):
         source_name, urls = pair
         if isinstance(urls, str):
             urls = [urls]
@@ -776,16 +828,21 @@ def fetch_rss_within_hours(rss_dict, hours=12, max_per_feed=7):
                 resp = requests.get(url, headers=HEADERS, timeout=12)
                 resp.raise_for_status()
                 feed = feedparser.parse(resp.content)
+                current = []
                 for entry in feed.entries:
                     ts_struct = entry.get("published_parsed") or entry.get("updated_parsed")
                     ts = calendar.timegm(ts_struct) if ts_struct else None
-                    parsed.append((
+                    current.append((
                         ts,
                         clean_html(entry.get("title", "")),
                         clean_html(entry.get("summary", entry.get("description", "")))[:240],
                         (entry.get("link") or "").strip(),
                     ))
-                if parsed:
+                parsed = current
+                # 多 URL 兜底：如果当前源虽然有条目但全部早于窗口（例如已停更的旧 feed），
+                # 继续尝试下一个 URL，而不是把 0 条结果当成成功直接 break。
+                has_fresh = any(ts is None or ts >= cutoff_ts for ts, *_ in current)
+                if current and has_fresh:
                     break
             except Exception as e:
                 print(f"[RSS] {source_name} 抓取失败: {type(e).__name__}: {str(e)[:60]}")
@@ -795,9 +852,10 @@ def fetch_rss_within_hours(rss_dict, hours=12, max_per_feed=7):
         cutoff_ts = (now_utc - datetime.timedelta(hours=window_hours)).timestamp()
         pairs = list(rss_dict.items())
         with ThreadPoolExecutor(max_workers=8) as pool:
-            batches = list(pool.map(_fetch_one, pairs))
+            batches = list(pool.map(lambda p: _fetch_one(p, cutoff_ts), pairs))
 
         lines = []
+        seen_titles = set()
         for source_name, parsed in batches:
             if not parsed:
                 print(f"[RSS] {source_name} 无可用条目")
@@ -813,13 +871,22 @@ def fetch_rss_within_hours(rss_dict, hours=12, max_per_feed=7):
                 kept.append((ts or 0, title, summary, link))
             kept.sort(key=lambda x: x[0], reverse=True)
             print(f"[RSS] {source_name} 命中 {len(kept)} 条")
-            for ts, title, summary, link in kept[:max_per_feed]:
+            added = 0
+            for ts, title, summary, link in kept:
+                if added >= max_per_feed:
+                    break
+                # 跨源去重：同一标题去掉标点空格后指纹相同则跳过，避免同一事件占多条 prompt
+                title_key = re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "", title.lower())[:48]
+                if title_key and title_key in seen_titles:
+                    continue
+                seen_titles.add(title_key)
                 pub_str = (
                     datetime.datetime.fromtimestamp(ts, tz=BJ_TZ).strftime("%m-%d %H:%M")
                     if ts > 0
                     else "近期"
                 )
                 lines.append(f"[{source_name} | {pub_str}] 标题:{title} | 摘要:{summary} | 链接:{link}")
+                added += 1
         return lines
 
     lines = _collect(hours)
@@ -971,37 +1038,62 @@ def fetch_em_flash(limit=25):
     return items
 
 
-def _fetch_ths_flash_official(limit=30):
-    """同花顺金融数据 API 快讯（A 股栏目 tag_id=21103）"""
-    data = _hithink_get("/api/news/flash/list", {"tag_id": 21103, "seq": "0"})
-    if not data:
-        return []
-    items = []
-    for row in (data.get("items") or [])[:limit]:
-        title = (row.get("title") or "").strip()
-        summary = clean_html(row.get("summary") or "")
-        text = f"{title}｜{summary}" if title and summary and title not in summary else (title or summary)
-        if not text:
-            continue
-        ms = row.get("create_time_ms")
-        ts = ""
-        if isinstance(ms, (int, float)):
-            ts = _norm_ts(datetime.datetime.fromtimestamp(ms / 1000, BJ_TZ).strftime("%Y-%m-%d %H:%M"))
-        items.append({
-            "source": "同花顺",
-            "ts": ts,
-            "text": text,
-            "link": row.get("encoded_url") or "",
-        })
+def _fetch_ths_flash_official(limit=60, hours=None):
+    """同花顺金融数据 API 快讯（A 股栏目 tag_id=21103），按 seq 向上翻页覆盖时间窗口。
+
+    官方首屏只有 20 条（约 1.5 小时），早报 16h / 收盘晚报 10h 窗口必须翻页才不会变少。
+    """
+    cutoff_ts = time.time() - hours * 3600 if hours else None
+    items, seen_ids = [], set()
+    seq, page_no = "0", 0
+    while len(items) < limit and page_no < 5:
+        data = _hithink_get("/api/news/flash/list", {"tag_id": 21103, "seq": seq})
+        if not data:
+            break
+        rows = data.get("items") or []
+        if not rows:
+            break
+        reached_old = False
+        for row in rows:
+            if len(items) >= limit:
+                break
+            ms = row.get("create_time_ms")
+            if cutoff_ts and isinstance(ms, (int, float)) and ms / 1000 < cutoff_ts:
+                reached_old = True
+                break
+            rid = str(row.get("id") or "")
+            if rid and rid in seen_ids:
+                continue
+            if rid:
+                seen_ids.add(rid)
+            title = (row.get("title") or "").strip()
+            summary = clean_html(row.get("summary") or "")
+            text = f"{title}｜{summary}" if title and summary and title not in summary else (title or summary)
+            if not text:
+                continue
+            ts = ""
+            if isinstance(ms, (int, float)):
+                ts = _norm_ts(datetime.datetime.fromtimestamp(ms / 1000, BJ_TZ).strftime("%Y-%m-%d %H:%M"))
+            items.append({
+                "source": "同花顺",
+                "ts": ts,
+                "text": text,
+                "link": row.get("encoded_url") or "",
+            })
+        last_seq = str(rows[-1].get("seq") or "")
+        if reached_old or len(items) >= limit or not last_seq or last_seq == seq:
+            break
+        seq = last_seq
+        page_no += 1
     if items:
-        print(f"[同花顺API] 有效快讯 {len(items)} 条")
+        print(f"[同花顺API] 有效快讯 {len(items)} 条（翻页 {page_no + 1} 次）")
     return items
 
 
-def fetch_ths_flash(limit=25):
+def fetch_ths_flash(limit=25, hours=None):
     """同花顺 7x24 快讯：优先走官方金融数据 API，失败或未配置 Key 时回退网页接口"""
     if HITHINK_API_KEY:
-        official = _fetch_ths_flash_official(limit=limit)
+        official = _fetch_ths_flash_official(limit=limit, hours=hours)
         if official:
             return official
         print("[同花顺] 官方 API 未返回有效快讯，回退网页接口")
@@ -1037,30 +1129,8 @@ def _dedup_key(text):
     return core[:34]
 
 
-def fetch_cn_flash(limit=90):
-    """国内快讯多源聚合：财联社 / 新浪 / 东财 / 同花顺，去重后按时间混排。
-
-    单一信源一旦接口变动或限流就会整段空白，多源交叉后既补足覆盖面，也能相互印证。
-    四家全部并发抓取，避免串行等待拖慢任务。
-    """
-    collectors = (
-        ("财联社", lambda: fetch_cls_telegraph(limit=60)),
-        ("新浪", lambda: fetch_sina_7x24(limit=35)),
-        ("东财", lambda: fetch_em_flash(limit=30)),
-        ("同花顺", lambda: fetch_ths_flash(limit=30)),
-    )
-
-    def _run(pair):
-        label, fn = pair
-        try:
-            return label, (fn() or [])
-        except Exception as e:
-            print(f"[国内快讯] {label} 异常: {type(e).__name__}: {str(e)[:60]}")
-            return label, []
-
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        batches = list(pool.map(_run, collectors))
-
+def _merge_flash_batches(batches, limit):
+    """多源快讯去重 + 按时间倒序混排的公共逻辑"""
     merged, seen, stat = [], set(), {}
     for label, batch in batches:
         stat[label] = len(batch)
@@ -1077,27 +1147,205 @@ def fetch_cn_flash(limit=90):
         return (ts != "", ts)
 
     merged.sort(key=_sort_key, reverse=True)
-    merged = merged[:limit]
+    return merged[:limit], stat
 
-    print(f"[国内快讯] 各源命中 {stat} → 去重后 {len(merged)} 条")
+
+def _flash_lines(merged):
     lines = []
     for item in merged:
         link = f" | 链接:{item['link']}" if item.get("link") else ""
         lines.append(f"[{item['source']} | {item['ts']}] {item['text'][:280]}{link}")
-    return "\n".join(lines)
+    return lines
 
 
-def fetch_hithink_sentiment():
-    """同花顺盘面情绪数据（涨停统计 + 热股榜），供收盘报复盘使用；无 Key 或失败返回空串"""
+def fetch_cn_flash(limit=90, rss_hours=12):
+    """国内快讯多源聚合：财联社 / 新浪 / 东财 / 同花顺，去重后按时间混排。
+
+    单一信源一旦接口变动或限流就会整段空白，多源交叉后既补足覆盖面，也能相互印证。
+    四家全部并发抓取，避免串行等待拖慢任务；同花顺按当前窗口翻页取足条数。
+    """
+    collectors = (
+        ("财联社", lambda: fetch_cls_telegraph(limit=60)),
+        ("新浪", lambda: fetch_sina_7x24(limit=35)),
+        ("东财", lambda: fetch_em_flash(limit=30)),
+        ("同花顺", lambda: fetch_ths_flash(limit=60, hours=rss_hours)),
+    )
+
+    def _run(pair):
+        label, fn = pair
+        try:
+            return label, (fn() or [])
+        except Exception as e:
+            print(f"[国内快讯] {label} 异常: {type(e).__name__}: {str(e)[:60]}")
+            return label, []
+
+    with ThreadPoolExecutor(max_workers=len(collectors)) as pool:
+        batches = list(pool.map(_run, collectors))
+
+    merged, stat = _merge_flash_batches(batches, limit)
+    print(f"[国内快讯] 各源命中 {stat} → 去重后 {len(merged)} 条")
+    return "\n".join(_flash_lines(merged))
+
+
+def fetch_wallstreetcn_flash(limit=25):
+    """华尔街见闻全球实时快讯（中文，海外宏观与市场为主）"""
+    url = "https://api-one.wallstcn.com/apiv1/content/lives?channel=global-channel&client=pc&limit=30"
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=10)
+        r.raise_for_status()
+        payload = r.json()
+        rows = ((payload.get("data") or {}).get("items")) or []
+    except Exception as e:
+        print(f"[华尔街见闻] 抓取失败: {type(e).__name__}: {str(e)[:60]}")
+        return []
+    items = []
+    for row in rows[:limit]:
+        text = clean_html(row.get("content_text") or row.get("content") or "")
+        if not text:
+            continue
+        items.append({
+            "source": "华尔街见闻",
+            "ts": _norm_ts(row.get("display_time")),
+            "text": text,
+            "link": row.get("uri") or "",
+        })
+    print(f"[华尔街见闻] 有效快讯 {len(items)} 条")
+    return items
+
+
+def fetch_jin10_flash(limit=25):
+    """金十数据全球实时快讯（中文，宏观/央行/大宗/海外市场）"""
+    url = "https://flash-api.jin10.com/get_flash_list?channel=-8200&vip=1"
+    headers = dict(HEADERS)
+    headers.update({"x-app-id": "bVBF4FyRTn5NJF5n", "x-version": "1.0.0", "Referer": "https://www.jin10.com/"})
+    try:
+        r = requests.get(url, headers=headers, timeout=10)
+        r.raise_for_status()
+        payload = r.json()
+        rows = payload.get("data") or []
+    except Exception as e:
+        print(f"[金十] 抓取失败: {type(e).__name__}: {str(e)[:60]}")
+        return []
+    items = []
+    for row in rows[:limit]:
+        body = row.get("data") if isinstance(row.get("data"), dict) else {}
+        text = clean_html(body.get("content") or row.get("content") or "")
+        if not text:
+            continue
+        rid = str(row.get("id") or "")
+        items.append({
+            "source": "金十",
+            "ts": _norm_ts(row.get("time")),
+            "text": text,
+            "link": f"https://flash.jin10.com/detail/{rid}" if rid else "",
+        })
+    print(f"[金十] 有效快讯 {len(items)} 条")
+    return items
+
+
+def fetch_global_flash(limit=40):
+    """海外全球实时快讯聚合：华尔街见闻 / 金十，补充中文即时海外消息"""
+    collectors = (
+        ("华尔街见闻", lambda: fetch_wallstreetcn_flash(limit=25)),
+        ("金十", lambda: fetch_jin10_flash(limit=25)),
+    )
+
+    def _run(pair):
+        label, fn = pair
+        try:
+            return label, (fn() or [])
+        except Exception as e:
+            print(f"[全球快讯] {label} 异常: {type(e).__name__}: {str(e)[:60]}")
+            return label, []
+
+    with ThreadPoolExecutor(max_workers=len(collectors)) as pool:
+        batches = list(pool.map(_run, collectors))
+    merged, stat = _merge_flash_batches(batches, limit)
+    print(f"[全球快讯] 各源命中 {stat} → 去重后 {len(merged)} 条")
+    return "\n".join(_flash_lines(merged))
+
+
+_HITHINK_INDUSTRY_CACHE = None
+
+
+def _hithink_industry_movers(top_n=5):
+    """同花顺行业指数涨跌前列（行业目录缓存一次，快照按 100 个一批请求）"""
+    global _HITHINK_INDUSTRY_CACHE
+    if _HITHINK_INDUSTRY_CACHE is None:
+        cat = _hithink_get("/api/a-share-index/catalog/ths-index-list", {"tag": "industry"})
+        rows = (cat or {}).get("item") or []
+        _HITHINK_INDUSTRY_CACHE = {str(r.get("thscode")): str(r.get("name") or "") for r in rows if r.get("thscode")}
+    name_map = _HITHINK_INDUSTRY_CACHE
+    if not name_map:
+        return []
+    codes = list(name_map)
+    snap = []
+    for i in range(0, len(codes), 100):
+        data = _hithink_get("/api/a-share-index/prices/snapshot", {"thscodes": ",".join(codes[i : i + 100])})
+        if data:
+            snap.extend(data.get("item") or [])
+    valid = []
+    for row in snap:
+        pct = _safe_float(row.get("price_change_ratio_pct"))
+        name = name_map.get(str(row.get("thscode")), "")
+        if pct is not None and name:
+            valid.append((pct, name))
+    if not valid:
+        return []
+    valid.sort(key=lambda x: x[0], reverse=True)
+    up = "、".join(f"{name} {pct:+.2f}%" for pct, name in valid[:top_n])
+    down = "、".join(f"{name} {pct:+.2f}%" for pct, name in valid[-top_n:][::-1])
+    return [f"行业领涨 Top{top_n}：{up}", f"行业领跌 Top{top_n}：{down}"]
+
+
+def _hithink_ladder_line(trade_date):
+    """连板天梯：取指定交易日最高连板梯队及代表个股"""
+    data = _hithink_get("/api/a-share/special-data/limit-up-ladder")
+    if not data:
+        return ""
+    items = data.get("item") or []
+    item = next((x for x in items if str(x.get("date")) == trade_date), None) or (items[0] if items else None)
+    if not item:
+        return ""
+    boards = item.get("boards") or {}
+    order = (
+        ("seven_over", "7板及以上"),
+        ("six_board", "6板"),
+        ("five_board", "5板"),
+        ("four_board", "4板"),
+        ("three_board", "3板"),
+        ("two_board", "2板"),
+    )
+    for key, label in order:
+        arr = boards.get(key) or []
+        if arr:
+            names = "、".join(str(x.get("name")) for x in arr[:3] if x.get("name"))
+            return f"连板天梯：最高{label} {len(arr)}家（{names}）"
+    return ""
+
+
+def fetch_hithink_sentiment(mode="close"):
+    """同花顺盘面情绪数据；无 Key 或失败返回空串。
+
+    close/pm 模式：校验涨停统计 trade_date 必须是今天，附跌停家数、连板天梯、行业涨跌前列、热股榜；
+    am 模式：给早报提供「上一交易日」涨停情绪与历史热股榜背景，不要求交易日是今天。
+    """
     if not HITHINK_API_KEY:
         return ""
     stats = _hithink_get("/api/a-share/special-data/limit-up-statistics")
-    hot = _hithink_get("/api/a-share/special-data/hot-stock-list", {"period": "day", "limit": 10})
+    trade_date = str((stats or {}).get("trade_date") or "")
+    if mode != "am" and stats and trade_date != datetime.datetime.now(BJ_TZ).strftime("%Y-%m-%d"):
+        print(f"[同花顺API] 涨停统计交易日为 {trade_date}，不是今天，跳过本次盘面情绪")
+        return ""
     lines = []
     if stats:
         seal = _safe_float(stats.get("seal_rate"))
-        head = (
-            f"交易日 {stats.get('trade_date', '—')}：涨停 {stats.get('limit_up_stock_count', '—')} 家"
+        if mode == "am" and trade_date:
+            head = f"上一交易日（{trade_date}）"
+        else:
+            head = f"交易日 {trade_date or '—'}："
+        head += (
+            f"涨停 {stats.get('limit_up_stock_count', '—')} 家"
             f"（触及涨停 {stats.get('touched_limit_up_stock_count', '—')} 家，"
             f"炸板 {stats.get('open_stock_count', '—')} 家）"
         )
@@ -1120,8 +1368,17 @@ def fetch_hithink_sentiment():
             lines.append(
                 "精确连板家数：" + "、".join(f"{b.get('board_num')}板 {b.get('stock_count')} 家" for b in exact)
             )
-    if hot:
-        hot_items = (hot.get("item") or [])[:10]
+    if mode != "am":
+        down = _hithink_get("/api/a-share/special-data/limit-down-pool", {"page": 1, "size": 1})
+        total_down = ((down or {}).get("pagination") or {}).get("total")
+        if total_down is not None:
+            lines.append(f"跌停 {total_down} 家")
+        ladder_line = _hithink_ladder_line(trade_date) if trade_date else ""
+        if ladder_line:
+            lines.append(ladder_line)
+        lines.extend(_hithink_industry_movers(top_n=5))
+        hot = _hithink_get("/api/a-share/special-data/hot-stock-list", {"period": "day", "limit": 10})
+        hot_items = ((hot or {}).get("item") or [])[:10]
         if hot_items:
             seg = []
             for r in hot_items:
@@ -1132,10 +1389,26 @@ def fetch_hithink_sentiment():
                     chg_txt = ""
                 seg.append(f"{r.get('rank')}.{r.get('name')}({r.get('thscode')}) 热度{r.get('heat')}{chg_txt}")
             lines.append("同花顺热股榜 Top10：" + "；".join(seg))
+    else:
+        if trade_date:
+            hist = _hithink_get("/api/a-share/special-data/hot-stock-list-history", {"date": trade_date})
+            hist_items = ((hist or {}).get("item") or [])[:5]
+            if hist_items:
+                seg = [
+                    f"{r.get('rank')}.{r.get('name')}({r.get('thscode')})"
+                    for r in hist_items
+                    if r.get("name")
+                ]
+                if seg:
+                    lines.append(f"上一交易日热股榜 Top5：" + "；".join(seg))
     if not lines:
         print("[同花顺API] 盘面情绪数据未取到，本次简报不含该段")
         return ""
-    print(f"[同花顺API] 盘面情绪数据就绪（{'含涨停统计' if stats else '无涨停统计'}，{'含热股榜' if hot else '无热股榜'}）")
+    print(
+        f"[同花顺API] 盘面情绪数据就绪（mode={mode}"
+        f"，{'含涨停统计' if stats else '无涨停统计'}"
+        f"，共 {len(lines)} 行）"
+    )
     return "\n".join(lines)
 
 
@@ -1302,7 +1575,7 @@ def _fallback_llm_data(edition):
     }
 
 
-def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_raw="", market_sentiment_raw=""):
+def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_raw="", market_sentiment_raw="", global_flash_raw=""):
     """按早报/收盘报/晚报差异化定位，调用大模型去重、精译与重磅评级。
 
     主线路（`LLM_*`）整轮重试仍失败时自动切备用线路（`LLM_FALLBACK_*`），
@@ -1316,8 +1589,8 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
             "白天国内部委政策/产业突发催化，以及亚太市场与欧盘早段动态。请把 A 股与国内产业内容做深做实，"
             "海外部分优先提炼今天白天新增的增量消息，避免重复早上 8:30 已报过的隔夜旧闻。"
         )
-        overview_guide = "150-200字的A股收盘全景复盘。梳理今天国内市场核心强弱、成交与板块轮动逻辑、白天重磅政策或产业催化，以及晚间欧美市场前瞻看点；若下方提供了同花顺盘面情绪数据，请用一两句概括涨停家数、封板率与连板高度。"
-        count_req = "cn_a_news 精选 6 条最具价值的国内A股/政策/产业新闻；us_global_news 精选 4 条今天白天新增的全球/美股盘前动态；general_news 精选 4 条高价值国际时政或前沿科技新闻。"
+        overview_guide = "150-200字的A股收盘全景复盘。梳理今天国内市场核心强弱、成交与板块轮动逻辑、白天重磅政策或产业催化，以及晚间欧美市场前瞻看点；若下方提供了同花顺盘面情绪数据，请用一两句概括涨停家数、封板率、连板高度与领涨行业。"
+        count_req = "cn_a_news 精选 7 条最具价值的国内A股/政策/产业新闻；us_global_news 精选 6 条今天白天新增的全球/美股盘前动态；general_news 精选 5 条高价值国际时政或前沿科技新闻。"
         brief_type = "收盘报"
     elif edition == "pm":
         role_focus = (
@@ -1326,7 +1599,7 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
             "同时补充下午 15:30 收盘后国内发布的重磅政策或龙头公司盘后公告。务必优先抓取晚间新鲜增量消息。"
         )
         overview_guide = "150-200字的晚报全景前瞻。串联今晚美股盘前/开盘最核心的宏观数据与科技股催化、大宗与加密异动，并补充国内盘后值得关注的新增变量。"
-        count_req = "us_global_news 精选 6 条最重要的晚间美股/欧美宏观与科技巨头新闻；cn_a_news 精选 4 条国内盘后新增重磅政策或公司公告；general_news 精选 4 条高价值国际时政或前沿科技新闻。"
+        count_req = "us_global_news 精选 8 条最重要的晚间美股/欧美宏观与科技巨头新闻；cn_a_news 精选 5 条国内盘后新增重磅政策或公司公告；general_news 精选 5 条高价值国际时政或前沿科技新闻。"
         brief_type = "晚报"
     else:
         role_focus = (
@@ -1334,13 +1607,13 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
             "科技巨头盘后财报与大宗/加密异动，以及今天 A 股开盘前最值得关注的产业催化与风险。"
         )
         overview_guide = "150-200字的早报全景总览。串联隔夜美股核心驱动、宏观利率/政策预期变化，以及今天A股与科技线需要重点关注的催化或风险。"
-        count_req = "us_global_news 精选 6 条最重要的隔夜美股与全球财经新闻；cn_a_news 精选 5 条最具影响力的国内宏观/A股盘前产业新闻；general_news 精选 4 条高价值国际时政或前沿科技新闻。"
+        count_req = "us_global_news 精选 8 条最重要的隔夜美股与全球财经新闻；cn_a_news 精选 6 条最具影响力的国内宏观/A股盘前产业新闻；general_news 精选 5 条高价值国际时政或前沿科技新闻。"
         brief_type = "早报"
 
     prompt = f"""你是一位华尔街见闻与彭博风格的资深财经总编。当前北京时间：{now_str}。
 {role_focus}
 
-请基于以下信源（美联储/SEC/欧洲央行官方公告、彭博、金融时报、路透、WSJ、MarketWatch、CNBC、Investing、日经亚洲、南华早报、财联社、新浪财经、东方财富、同花顺）合并去重同类事件，将英文报道精准翻译为专业中文，并按【重磅程度】严格评分排序。
+请基于以下信源（美联储/SEC/欧洲央行官方公告、彭博、金融时报、路透、WSJ、MarketWatch、CNBC、BBC、卫报、纽约时报、日经亚洲、南华早报、财联社、新浪财经、东方财富、同花顺、华尔街见闻、金十）合并去重同类事件，将英文报道精准翻译为专业中文，并按【重磅程度】严格评分排序。
 
 【信源权重规则（重要）】
 - 官方一手源（美联储、SEC、欧洲央行）的公告是所有媒体转述的源头，遇到同一事件的官方版本与媒体报道版本，以官方口径为准，并在 source 里标注为「美联储」等官方名称。
@@ -1396,7 +1669,8 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
 严格要求：
 1. 这是每日{brief_type}：{count_req} 每个列表内按 score 从高到低排列。
 2. 严禁编造数据或链接，所有事实必须来自下方原始素材。
-3. 若下方提供了【同花顺盘面情绪数据】，可在 overview 中引用其涨停家数/封板率/连板结构/热股方向，但数值必须与原文一致；未提供或标注无数据时不要编造。
+3. 若下方提供了【同花顺盘面情绪数据】，可在 overview 中引用其涨停家数/封板率/连板结构/行业强弱/热股方向，但数值必须与原文一致；未提供或标注无数据时不要编造。
+4. us_global_news 与 general_news 优先保留最近 6 小时内发布的海外增量消息，同一事件只保留一条，不得用旧闻凑数；海外与国内配额相互独立，不要把海外名额让给国内快讯。
 
 【官方一手公告（美联储 / SEC / 欧洲央行，最高权威，优先采用）】：
 {official_raw if official_raw else "（本时段无新公告）"}
@@ -1404,10 +1678,13 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
 【全球与美股顶级财经信源】：
 {global_fin_raw if global_fin_raw else "（暂无数据）"}
 
+【全球实时快讯（华尔街见闻 / 金十数据，中文即时海外消息）】：
+{global_flash_raw if global_flash_raw else "（暂无数据）"}
+
 【国内 7x24 快讯（财联社 / 新浪财经 / 东方财富 / 同花顺 多源去重混排）】：
 {cn_fin_raw if cn_fin_raw else "（暂无数据）"}
 
-【同花顺盘面情绪数据（涨停统计 / 热股榜，获取时点快照）】：
+【同花顺盘面情绪数据（涨停/连板/行业/热股，获取时点快照；早报为上一交易日背景）】：
 {market_sentiment_raw if market_sentiment_raw else "（本时段无数据）"}
 
 【国际时政与前沿科技信源】：
@@ -1434,10 +1711,10 @@ def analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_
 def normalize_and_sort_llm_data(data, edition="am"):
     """代码层强制清洗字段（score/sentiment/link）、按重磅程度降序并执行各板块配额上限"""
     quotas = {
-        "close": {"us_global_news": 4, "cn_a_news": 6, "general_news": 4},
-        "pm": {"us_global_news": 6, "cn_a_news": 4, "general_news": 4},
-        "am": {"us_global_news": 6, "cn_a_news": 5, "general_news": 4},
-    }.get(edition, {"us_global_news": 6, "cn_a_news": 5, "general_news": 4})
+        "close": {"us_global_news": 6, "cn_a_news": 7, "general_news": 5},
+        "pm": {"us_global_news": 8, "cn_a_news": 5, "general_news": 5},
+        "am": {"us_global_news": 8, "cn_a_news": 6, "general_news": 5},
+    }.get(edition, {"us_global_news": 8, "cn_a_news": 6, "general_news": 5})
 
     for key in ("us_global_news", "cn_a_news", "general_news"):
         items = [x for x in (data.get(key) or []) if isinstance(x, dict) and str(x.get("title") or "").strip()]
@@ -2573,13 +2850,17 @@ def run_generate(edition_arg="auto"):
 
     print(f"2/3 正在抓取过去 {meta['rss_hours']} 小时机构级信源...")
     official_raw = fetch_rss_within_hours(OFFICIAL_RSS, hours=max(48, meta["rss_hours"]), max_per_feed=3)
-    global_fin_raw = fetch_rss_within_hours(GLOBAL_FINANCE_RSS, hours=meta["rss_hours"], max_per_feed=5)
-    general_raw = fetch_rss_within_hours(GENERAL_NEWS_RSS, hours=meta["rss_hours"], max_per_feed=4)
-    cn_fin_raw = fetch_cn_flash(limit=90)
-    sentiment_raw = fetch_hithink_sentiment() if edition == "close" else ""
+    global_fin_raw = fetch_rss_within_hours(GLOBAL_FINANCE_RSS, hours=meta["rss_hours"], max_per_feed=6)
+    general_raw = fetch_rss_within_hours(GENERAL_NEWS_RSS, hours=meta["rss_hours"], max_per_feed=5)
+    global_flash_raw = fetch_global_flash(limit=40)
+    cn_fin_raw = fetch_cn_flash(limit=90, rss_hours=meta["rss_hours"])
+    # 早报用「上一交易日」情绪做盘前背景；收盘/晚报用当日盘面情绪（含交易日校验）
+    sentiment_raw = fetch_hithink_sentiment(mode="am" if edition == "am" else "close")
 
     print("3/3 正在调用大模型评级排序并渲染网页...")
-    llm_data = analyze_with_llm(global_fin_raw, cn_fin_raw, general_raw, edition, official_raw, sentiment_raw)
+    llm_data = analyze_with_llm(
+        global_fin_raw, cn_fin_raw, general_raw, edition, official_raw, sentiment_raw, global_flash_raw
+    )
     edition_id = save_web_pages(now, edition, us_idx, tech_stocks, a_idx, macro_assets, llm_data)
 
     site_url = get_site_url()

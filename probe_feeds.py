@@ -22,7 +22,13 @@ RSS_CANDIDATES = {
     "美财政部": "https://home.treasury.gov/rss/press.xml",
     # --- 媒体直连 ---
     "MarketWatch头条": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
-    "MarketWatch实时": "https://feeds.content.dowjones.io/public/rss/mw_realtimeheadlines",
+    "CNBC美股": "https://www.cnbc.com/id/15837362/device/rss/rss.html",
+    "CNBC财报": "https://www.cnbc.com/id/15839135/device/rss/rss.html",
+    "BBC商业": "https://feeds.bbci.co.uk/news/business/rss.xml",
+    "BBC国际": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "卫报商业": "https://www.theguardian.com/business/rss",
+    "卫报国际": "https://www.theguardian.com/world/rss",
+    "纽约时报商业": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
     "YahooFinance": "https://finance.yahoo.com/news/rssindex",
     "CNBC经济": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258",
     "CNBC世界": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362",
@@ -43,6 +49,7 @@ JSON_CANDIDATES = {
     "新浪财经7x24": "https://zhibo.sina.com.cn/api/zhibo/feed?page=1&page_size=20&zhibo_id=152&tag_id=0",
     "华尔街见闻": "https://api-one.wallstcn.com/apiv1/content/lives?channel=global-channel&client=pc&limit=20",
     "金十数据": "https://flash-api.jin10.com/get_flash_list?channel=-8200&vip=1",
+    "华尔街见闻": "https://api-one.wallstcn.com/apiv1/content/lives?channel=global-channel&client=pc&limit=20",
 }
 
 AK_CANDIDATES = [

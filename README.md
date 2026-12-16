@@ -104,8 +104,10 @@ GitHub Actions: .github/workflows/brief.yml
 |---|---|
 | `fetch_rss_within_hours(dict, hours, max_per_feed)` | 8 线程并发拉 RSS，按发布时间过滤窗口；**命中少于 8 条时自动放宽到 24h**；无时间戳的条目标为「近期」并排在有时间条目之后 |
 | `_call_cls_api()` | 财联社接口，兼容 `stock_news_global_cls` 与 `stock_info_global_cls` 两个名字 |
-| `fetch_cls_telegraph` / `fetch_sina_7x24` / `fetch_em_flash` / `fetch_ths_flash` | 四个国内快讯源，各自返回 `[{source, ts, text, link}]`；`fetch_ths_flash` 优先走同花顺官方 API（`news/flash/list`），失败回退网页接口 |
-| `fetch_hithink_sentiment()` | 收盘报专用：同花顺官方涨停统计（家数/封板率/连板分布）+ 热股榜 Top10，拼成一段素材注入 LLM prompt |
+| `fetch_cls_telegraph` / `fetch_sina_7x24` / `fetch_em_flash` / `fetch_ths_flash` | 四个国内快讯源，各自返回 `[{source, ts, text, link}]`；`fetch_ths_flash` 优先走同花顺官方 API 并按 `seq` 翻页覆盖时间窗口，失败回退网页接口 |
+| `fetch_global_flash` / `fetch_wallstreetcn_flash` / `fetch_jin10_flash` | 海外全球实时快讯（华尔街见闻 / 金十，中文即时海外消息），与 RSS 海外信源互补 |
+| `fetch_rss_within_hours` | RSS 抓取+按窗口过滤+跨源标题去重；海外财经与国际信源已扩充（MarketWatch 实时、WSJ 商业、BBC、卫报、纽约时报、路透市场、Google News 6h 全球市场等） |
+| `fetch_hithink_sentiment(mode)` | `close/pm`：同花顺官方涨停统计（校验交易日必须是今天）+ 跌停家数 + 连板天梯 + 行业领涨/领跌 Top5 + 热股榜 Top10；`am`：上一交易日涨停情绪 + 历史热股榜 Top5，作为早报盘前背景 |
 | `_dedup_key(text)` | 去标点空格后取前 34 字做指纹，吃掉同事件转载 |
 | `fetch_cn_flash(limit=90)` | 四源聚合 → 去重 → 按时间倒序混排，返回纯文本行 |
 
@@ -170,7 +172,7 @@ link        原文链接，没有则空
 | RSS 窗口 `rss_hours` | 16h | 10h | 10h |
 | 官方源窗口 | max(48, rss_hours) | 同左 | 同左 |
 | 定位 | 隔夜美股 + 盘前催化 | A股全天复盘 + 日间催化 | 欧盘 + 美股盘前 |
-| 新闻配额 | 美6 / 国5 / 国际4 | 美4 / 国6 / 国际4 | 美6 / 国4 / 国际4 |
+| 新闻配额 | 美8 / 国6 / 国际5 | 美6 / 国7 / 国际5 | 美8 / 国5 / 国际5 |
 | 行情卡顺序 | 美股·科技·A股·大宗 | **A股**·大宗·美股·科技 | 美股·科技·大宗·A股 |
 | Tab 顺序 | 美股·A股·国际 | **A股**·美股·国际 | 美股·A股·国际 |
 | 主题色 | 天蓝 `#38bdf8` | 琥珀 `#f59e0b` | 靛蓝 `#818cf8` |
@@ -284,3 +286,4 @@ gh run view <run-id> --log | grep '\[行情\]\|\[LLM\]\|\[RSS\]'
 | 2026-12-07 | 晚报 LLM 连续 `524` 整期降级成「仅行情」→ LLM 调用改流式（响应头先回，绕开 Cloudflare 100s 上限）、退避改 5s/15s 带抖动、401/欠费不再无意义重试、日志加 `PYTHONUNBUFFERED` |
 | 2026-12-09 | 只有一个 API 源不稳 → 加备用线路（dsrelay `deepseek-v4.1-flash`）：主线路整轮重试仍失败时自动切换，两条都挂才降级；日志新增 `[LLM] 线路就绪：…` |
 | 2026-12-16 | 接入同花顺官方开源金融数据 API（可选）：A 股 8 个主要指数快照+7日走势优先官方源、同花顺快讯改官方接口、收盘报注入涨停统计与热股榜情绪素材；未配 Key 全量回退旧源 |
+| 2026-12-16 | 扩充新闻量与海外及时性：RSS 新增 MarketWatch 实时/BBC/卫报/纽约时报/WSJ 商业/路透市场/Google News 6h 等信源并做跨源标题去重；新增华尔街见闻/金十全球实时快讯块；各档配额上调（美8/国7/国际5 上限）；同花顺快讯按 `seq` 翻页取足窗口；情绪数据增加跌停家数/连板天梯/行业领涨领跌 Top5 与交易日校验；早报注入上一交易日收盘情绪；修复午休时段「实时」误标，同花顺优先时保留与东财双源校验 |
